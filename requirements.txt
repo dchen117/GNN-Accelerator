@@ -1,0 +1,7 @@
+# PyTorch model of MEGA (mega_pt/). Tested with: torch 2.15.0, numpy 2.x, scipy 1.x, Python 3.13.
+torch>=2.2
+numpy>=1.26
+scipy>=1.11
+pytest>=8
+pymetis  # mega_pt.part_stats (METIS partitions, Q-27)
+pyyaml  # megasim.dram (Ramulator stats)
