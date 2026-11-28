@@ -695,3 +695,12 @@ Lowest bits/nz with mean QAT ≥ FP32 − 1 point over targets 2.0 (λ = 1e-7) /
 and beats the 2-layer model on 7 of 8 dataset/model pairs by +1.7 to +6.0 points, at ~1 extra bit
 per value. Exception: Questions GraphSage. Details: `docs/beyond-mega/02-residual.md`.
 
+
+### 2026-11-28 — Minimum bits at 8 layers (± residual)
+
+`runs/minbits8`; table via `python -m mega_pt.res_table --minbits runs/minbits8`. Same recipe as
+above at `--layers 8`. The residual models reach FP32-comparable QAT at ~3 bits/nz (2.7–4.0; Tolokers
+GCN misses by 0.02 points at 4.0), i.e. depth does not raise the bit need, but they score 1.4–6.7
+points below the 4-layer residual models at those bits (Tolokers GraphSage ties at +1 bit) while
+storing 7 hidden inputs instead of 3. Questions GraphSage still running at the time of writing.
+Note: 8-layer QAT on Questions / Roman-Empire GraphSage peaks at 5–6 GB; run ≤ 2 at once in 15 GB.

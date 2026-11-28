@@ -600,6 +600,50 @@ Caveats:
   target (e.g. Minesweeper GCN residual 75.58 @ 2.45 vs 74.32 @ 2.14). Neither is the true
   frontier; a finer sweep would sharpen the minima.
 
+#### At 8 layers (2026-11-28)
+
+**Question (user).** Does the picture change at 8 layers?
+
+**Method.** Identical recipe at `--layers 8`: targets 2.5 / 3.0 (3.5 / 4.0 where 3.0 was not
+enough) with λ = 300 / M_target², plus the floor recipe (target 2.0, λ = 1e-7). Same 3 seeds and
+FP32 cache. The 8-layer GraphSage FP32 models on Tolokers and Questions did not exist and were
+trained by these jobs. Runs: `runs/minbits8` (scratchpad `minbits8*.sh`, `minbits8*_jobs.txt` /
+`minbits8_*.txt`). Re-print: `python -m mega_pt.res_table --minbits runs/minbits8`.
+
+Practical note: an 8-layer QAT job on Questions or Roman-Empire GraphSage peaks at 5–6 GB, so
+only two fit in the 15 GB container. The first 4-way batch was OOM-killed repeatedly and those
+jobs were rerun 1–2 at a time; results are unaffected (a killed job leaves no results.json).
+
+**Result.** QAT @ minimum bits/nz (FP32 in brackets); 4-layer residual from the table above.
+
+| Dataset, model | 8 plain | 8 residual | 4 residual | 8 res − 4 res |
+|---|---|---|---|---|
+| Minesweeper GCN | 65.60 @ 3.00 (65.75) | **76.17 @ 3.00** (75.90) | 77.91 @ 3.00 | −1.7 pts, same bits |
+| Minesweeper GraphSage | 65.41 @ 3.00 (65.81) | **74.32 @ 3.00** (74.70) | 77.96 @ 3.00 | −3.6 pts, same bits |
+| Tolokers GCN | 62.84 @ 3.00 (62.67) | not reached: 70.52 @ 4.04 (71.54) | 71.93 @ 3.69 | −1.4 pts, +0.4 bit |
+| Tolokers GraphSage | 68.35 @ 4.00 (68.53) | **73.83 @ 3.00** (73.31) | 73.71 @ 2.01 | +0.1 pts, +1.0 bit |
+| Questions GCN | _pending_ (61.56 FP32 residual; plain 48.59) | **62.10 @ 3.00** (61.56) | 64.09 @ 3.00 | −2.0 pts, same bits |
+| Questions GraphSage | _pending_ (floor: 64.10 @ 2.00; FP32 68.33) | _pending_ | 73.79 @ 3.00 | |
+| Roman-Empire GCN | 20.47 @ 2.22 (19.67) | **46.72 @ 3.96** (46.32) | 53.41 @ 4.00 | −6.7 pts, same bits |
+| Roman-Empire GraphSage | 19.95 @ 3.00 (18.71) | **45.35 @ 2.72** (38.95†) | 50.08 @ 3.00 | −4.7 pts, −0.3 bit |
+
+† The 8-layer Roman-Empire GraphSage FP32 model is unstable (38.95 ± 4.07 over seeds).
+QAT fine-tunes it for 200 more epochs and ends 6–8 points *above* it (47.00 @ 3.00), so here
+"comparable to FP32" mostly measures an under-trained FP32 baseline, not a quantization win.
+
+- **8 layers needs about the same bits as 4.** The residual models reach FP32-comparable
+  accuracy at 3.0 bits/nz (2.7–4.0), like at 4 layers; Tolokers GCN misses by 0.02 points
+  at 4.0 dense bits (70.52 vs the 70.54 threshold).
+- **But 8 layers is worse than 4 at those bits** on every pair but Tolokers GraphSage (a tie
+  that costs 1 extra bit): −1.4 to −6.7 points. The FP32 models already lose 1–12 points
+  from 4 to 8 layers (§Q2), and quantization does not change that ordering.
+- **And it stores twice as much:** 7 hidden layer inputs instead of 3, at the same bits/nz.
+  So for these datasets 4 layers with the residual is the depth to build for; 8 layers is
+  useful only as a stress test of the residual path.
+- **Without the residual, 8 layers quantizes "easily" but to a useless model:** plain 8-layer
+  QAT matches its FP32 at ~3 bits, but that FP32 is 5–27 points below the residual model
+  (Roman-Empire: 20 vs 47).
+
 ### λ vs M_target: is lowering λ enough to buy accuracy with memory? (2026-11-27)
 
 **How the penalty works.** L = L_task + λ(M − M_target)² (Eq.(4)–(5)). M is the *dense*
