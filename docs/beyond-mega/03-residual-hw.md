@@ -104,9 +104,71 @@ X̄⁽ˡ⁺¹⁾_i = min(round(ReLU(psum_i · e_d · γ_j  +  X̄⁽ˡ⁾_i · r
 | H1 | **Skip add in the QN units, after the per-degree rescale** (r_d table). | The skip operand and the output use different per-degree steps; r_d aligns them with one multiply and no extra rounding. Seeding the Aggregation Buffer with X̄⁽ˡ⁾ (SGCN's way) would need a per-column and per-node rescale of every value plus a second rounding (`02-residual.md` decision 3). |
 | H2 | **A new Residual Unpacker; MEGA's Decoder is not reused.** | MEGA's Decoder emits bit-planes for the bit-serial BSEs (§4.1 of the KB), not parallel values. In the fused sweep it is also busy decoding X̄⁽ˡ⁺¹⁾ for combination. Time-sharing it would serialize Encoder and combination, which are what the fusion overlaps. |
 | H3 | **X̄⁽ˡ⁾ goes through DRAM, in its compressed form** (packages + bitmap). | The residual operand of a whole layer is 0.3–3.1 MB here and grows with N; the chip has 392 KB. Compressed, the round trip is 1.3–12 MB per inference, and 2–21% of all DRAM traffic. |
-| H4 | **Staging in the idle Input Buffer half.** | In fused sweeps, Encoder and combination of a subgraph run node by node out of one Input Buffer half, and the other half is idle (in sweep 0 both halves hold X̄⁽⁰⁾, but no residual is read then). Two 16 KB slots ping-pong over subgraphs. The largest residual block of one subgraph is 12.3 KB on every model here, so staging never stalls (0 wait cycles, 0 spills). If a slot is full, the model delays the prefetch until the oldest subgraph's Encoder drains it. |
+| H4 | **Staging in the idle Input Buffer half, one slot per bank** (§2.2). | In fused sweeps, Encoder and combination of a subgraph run node by node out of one Input Buffer half, and the other half is idle (in sweep 0 both halves hold X̄⁽⁰⁾, but no residual is read then). Two 16 KB slots ping-pong over subgraphs. The largest residual block of one subgraph is 12.3 KB on every model here, so staging never stalls (0 wait cycles, 0 spills). If a slot is full, the model delays the prefetch until the oldest subgraph's Encoder drains it. |
 | H5 | **Read issued with the aggregation inputs of subgraph k; Encoder waits for it.** | The prefetch has the whole aggregation of subgraph k to arrive. Ramulator shows it always does: time overhead ≈ 0. |
 | H6 | **Generalize the add, not the path** (`02-residual.md` Q6). | One per-layer configuration (skip enable, pre/post, source layer, per-degree table, optional per-column table) makes the same unit cover identity, scaled or gated identity, and initial (APPNP-style) residuals. Projection skips (X·W_self) are left out: they double combination, MEGA's dominant cost. |
+
+### 2.2 Input Buffer dataflow, banks and ports
+
+**Baseline MEGA (our Q-28 schedule).**
+- **Sweep 0 (combine layer 0):** the two halves ping-pong. Subgraph k's X̄⁽⁰⁾ is combined out of
+  half A while subgraph k+1's is prefetched from DRAM into half B; then they swap.
+- **Middle sweeps (aggregate l−1 → Encoder → combine l):** X̄⁽ˡ⁾ never comes from DRAM.
+  - The Encoder writes subgraph k's X̄⁽ˡ⁾ node by node into one half, and the Decoder reads it
+    straight back for combination.
+  - Subgraph k+1's Encoder starts only after k's combination ends, so it reuses the same half.
+  - **The other half is idle.**
+- **Last sweep (aggregate → logits):** the Input Buffer is unused.
+
+**With residuals.**
+- **Sweep 0:** unchanged.
+- **Sweep l, residual layer l's input X̄⁽ˡ⁾ being produced:** half A works as before, plus a DMA
+  copy of X̄⁽ˡ⁾_k to DRAM (`x_res_w`).
+- **Sweep l+1, layer l's Encoder:** the idle half B becomes staging, as its two 16 KB banks used
+  as two slots.
+  - X̄⁽ˡ⁾_k returns from DRAM into one slot, and the Residual Unpacker feeds it to the Encoder.
+  - Meanwhile X̄⁽ˡ⁾_{k+1} fills the other slot.
+
+**Example:** 4 layers (0–3), residual on layers 1 and 2, three subgraphs S0–S2.
+
+| Sweep | Half A | Half B |
+|---|---|---|
+| 0: combine L0 | X̄⁽⁰⁾ of S0, S2 (from DRAM) | X̄⁽⁰⁾ of S1 (from DRAM) |
+| 1: agg L0 → Enc → combine L1 | Encoder writes X̄⁽¹⁾[Sk], Decoder reads it; copy to DRAM | idle (layer 0 has no residual) |
+| 2: agg L1 → Enc (+X̄⁽¹⁾) → combine L2 | Encoder writes X̄⁽²⁾[Sk], Decoder reads it; copy to DRAM | staging of X̄⁽¹⁾ |
+| 3: agg L2 → Enc (+X̄⁽²⁾) → combine L3 | Encoder writes X̄⁽³⁾[Sk], Decoder reads it | staging of X̄⁽²⁾ |
+| 4: agg L3 → logits | unused | unused |
+
+Inside sweep 2, the two banks of half B (B0 and B1):
+
+| Time | Encoder working on | B0 | B1 |
+|---|---|---|---|
+| S0 aggregating | — | X̄⁽¹⁾[S0] arriving from DRAM | — |
+| S0's Encoder | S0 | Unpacker reads X̄⁽¹⁾[S0] | X̄⁽¹⁾[S1] arriving |
+| S1's Encoder | S1 | X̄⁽¹⁾[S2] arriving (slot freed) | Unpacker reads X̄⁽¹⁾[S1] |
+| S2's Encoder | S2 | Unpacker reads X̄⁽¹⁾[S2] | — |
+
+**Ports.**
+- **The model:** each Input Buffer bank is 16 KB with one read/write port and 64 B accesses
+  (CACTI, 4 banks).
+- **The Encoder only writes half A.** It reads its partial sums from the Aggregation Buffer and
+  gets the skip values from the Unpacker, never from half B directly.
+- **Half B:** one slot per bank, so the DRAM fill (bursts of up to 64 B/cycle) and the
+  Unpacker's reads (5.5–10.2 B/cycle on our models) never share a single-ported bank.
+  - The simulator frees a slot when its subgraph's Encoder ends, and flags any block larger
+    than a bank (`res_stage_spills`).
+  - The largest block seen is 12.3 KB, and there are 0 spills and 0 stall cycles.
+  - The first version of the model staged by bytes (up to 32 KB) rather than by bank. The
+    bank-aligned rerun changes no result by more than 0.007%.
+- **Half A:** the Encoder write and the Decoder read already share these 2 banks in baseline
+  MEGA. The residual DMA read adds a third stream of the same size. Together they need about
+  30 B/cycle against 128 B/cycle, so ordinary arbitration with the package registers absorbs
+  it.
+  - The simulator does not model SRAM port contention for any buffer, baseline included, so
+    this is a bandwidth argument, not a simulated result.
+- **Assumption the design rests on:** half B is idle only because consecutive subgraphs'
+  Encoder→combination phases do not overlap. A schedule that overlapped them would use both
+  halves, and the staging would then need its own 32 KB.
 
 ## 3. Evaluation
 
