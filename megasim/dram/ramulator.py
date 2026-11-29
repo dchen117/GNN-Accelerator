@@ -47,8 +47,10 @@ REGION = {"x0_pkg": 0, "x0_bitmap": 1, "x0_index": 1, "meta": 2, "weights": 3, "
           # SGCN (sgcnsim/timing.py): CSR topology, CSR X⁽⁰⁾, W⁽⁰⁾ rows (cache misses), dense
           # T = X⁽⁰⁾W⁽⁰⁾, BEICSR features, systolic-array weights
           "sg_topo": 9, "sg_x0": 10, "sg_w": 11, "sg_t_w": 12, "sg_t_r": 12, "sg_x_w": 13,
-          "sg_x_r": 13, "sg_wl": 14}
-WRITES = {"b_int_w", "sparse_w", "logits", "sg_t_w", "sg_x_w"}
+          "sg_x_r": 13, "sg_wl": 14,
+          # MEGA residual skip operand X̄⁽ˡ⁾ (R3): written in sweep l, read back in sweep l+1
+          "x_res_w": 15, "x_res_r": 15}
+WRITES = {"b_int_w", "sparse_w", "logits", "sg_t_w", "sg_x_w", "x_res_w"}
 # sequential streams start at an offset inside the region so they do not overlap explicit
 # addresses (W̄ misses use l · 16 MB + row offset, layers < 8)
 SEQ_OFFSET = {"weights": 1 << 27}

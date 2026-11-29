@@ -178,3 +178,72 @@ def test_expander_cycles():
     x[0, [1, 2, 3, 300]] = 1                        # word 0: 3 idx (2 cycles), word 1: 1
     x[1, 599] = 1
     assert timing.expander_cycles(SparseRows.from_dense(x), hw).tolist() == [4, 3]
+
+
+# --------------------------------------------------------------------------- residual (R3)
+@pytest.fixture(scope="module")
+def res_case():
+    """4-layer synthetic program with identity residuals on the two hidden→hidden layers."""
+    from dataclasses import replace
+    from megasim.program import FixedTable
+    p = random_program(seed=3, n=700, dims=(300, 128, 128, 128, 7))
+    rng = np.random.default_rng(0)
+    layers = [replace(l, res=FixedTable.from_values(rng.uniform(0.2, 0.3, l.deg_values.size)))
+              if i in (1, 2) else l for i, l in enumerate(p.layers)]
+    p = replace(p, layers=layers)
+    part = partition.partition(p)
+    p = partition.relabel(p, part.order)
+    return p, part.ptr, functional.run(p)
+
+
+def test_residual_needs_res_hw(res_case):
+    p, ptr, func = res_case
+    with pytest.raises(AssertionError):
+        timing.simulate(p, ptr, func, timing.HW())
+
+
+def test_residual_round_trip_streams(res_case):
+    """x_res_w = x_res_r = X̄⁽¹⁾ + X̄⁽²⁾ (packages + bitmaps); every other stream is the same as
+    for the identical model with the skip path removed, except the r_d tables in `weights`."""
+    from dataclasses import replace
+    p, ptr, func = res_case
+    hw = timing.HW(res_hw=True)
+    rep = timing.simulate(p, ptr, func, hw)
+    want = 0
+    for l in (1, 2):
+        pl, _ = timing.package_lines(func[l - 1].x_out, p.layers[l].bits, ptr, hw)
+        bl, _ = timing.bitmap_lines(func[l - 1].x_out, ptr, hw)
+        want += int((pl + bl).sum()) * hw.line
+    assert rep.dram_bytes["x_res_w"] == rep.dram_bytes["x_res_r"] == want
+    free = timing.simulate(replace(p, layers=[replace(l, res=None) for l in p.layers]), ptr, func,
+                           timing.HW())
+    for k, v in free.dram_bytes.items():
+        if k != "weights":
+            assert rep.dram_bytes[k] == v, k
+    assert rep.dram_bytes["weights"] >= free.dram_bytes["weights"]
+    assert rep.total_cycles >= free.total_cycles
+    # the unpacker and skip-add run exactly while the Encoder of a residual layer runs
+    s = [s for s in rep.sweeps if "res_add" in s.busy]
+    assert len(s) == 2 and all(x.busy["res_add"] == x.busy["enc"] == x.busy["res_unpack"] for x in s)
+
+
+def test_residual_staging_and_buffer(res_case):
+    p, ptr, func = res_case
+    base = timing.simulate(p, ptr, func, timing.HW(res_hw=True))
+    tiny = timing.simulate(p, ptr, func, timing.HW(res_hw=True, res_stage=2048))
+    assert tiny.total_cycles >= base.total_cycles
+    assert tiny.dram_bytes["x_res_r"] == base.dram_bytes["x_res_r"]
+    # a residual buffer that holds both layers removes the round trip entirely
+    big = timing.simulate(p, ptr, func, timing.HW(res_hw=True, res_buf=1 << 24))
+    assert "x_res_w" not in big.dram_bytes and "x_res_r" not in big.dram_bytes
+    tot = sum(big.info["layers"][l]["res_bytes_total"] for l in (1, 2))
+    assert big.info["sram"]["res_buf"]["write"] == big.info["sram"]["res_buf"]["read"] == tot
+
+
+def test_residual_energy_counts_units(res_case):
+    from megasim import energy
+    p, ptr, func = res_case
+    e = energy.energy(timing.simulate(p, ptr, func, timing.HW(res_hw=True)))
+    assert {"res_unpack", "res_add"} <= set(e["added_units"])
+    assert e["pu_uJ"]["res_add"] > 0 and e["pu_uJ"]["res_unpack"] > 0
+    assert e["area_mm2"] > energy.TAB_IV_AREA_MM2 + 0.039
