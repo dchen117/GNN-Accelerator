@@ -230,9 +230,16 @@ def test_residual_round_trip_streams(res_case):
 def test_residual_staging_and_buffer(res_case):
     p, ptr, func = res_case
     base = timing.simulate(p, ptr, func, timing.HW(res_hw=True))
+    # single staging slot: its size only decides what is flagged as a spill (blocks larger than
+    # the slot are modelled as if they fit), never the timing or the traffic
     tiny = timing.simulate(p, ptr, func, timing.HW(res_hw=True, res_stage=2048))
-    assert tiny.total_cycles >= base.total_cycles
+    assert tiny.total_cycles == base.total_cycles
     assert tiny.dram_bytes["x_res_r"] == base.dram_bytes["x_res_r"]
+    assert all(base.info["layers"][l]["res_stage_spills"] == 0 for l in (1, 2))
+    assert any(tiny.info["layers"][l]["res_stage_spills"] > 0 for l in (1, 2))
+    # each skip fetch waits for the previous subgraph's Encoder to free the slot
+    waits = [s.notes["res_stage_wait_cycles"] for s in base.sweeps if "res_stage_wait_cycles" in s.notes]
+    assert len(waits) == 2 and all(w >= 0 for w in waits)
     # a residual buffer that holds both layers removes the round trip entirely
     big = timing.simulate(p, ptr, func, timing.HW(res_hw=True, res_buf=1 << 24))
     assert "x_res_w" not in big.dram_bytes and "x_res_r" not in big.dram_bytes
