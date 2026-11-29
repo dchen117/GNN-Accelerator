@@ -65,6 +65,23 @@ def test_hbm_bandwidth_sequential_and_random():
 
 
 @needs_driver
+def test_hbm_channel_count_scales_bandwidth():
+    # bandwidth sweep (04-mega-vs-sgcn-plan.md C6/R6): 4 / 16 channels = 128 / 512 GB/s
+    from dataclasses import replace
+    assert R.channels_for(HW) == 8
+    assert R.channels_for(replace(HW, dram_bytes_per_cycle=128.0)) == 4
+    n = 16384
+    t = {}
+    for c in (4, 8, 16):
+        tr = R.trace_from_log([(0.0, {"x0_pkg": float(n)}, {})], HW)
+        _, last, _ = R.replay(tr, channels=c)
+        t[c] = last[0]
+        ideal = n * 64 / (32.0 * c)
+        assert ideal <= t[c] < ideal / 0.85           # sequential: >= 85 % of the peak
+    assert t[4] > 1.8 * t[8] > 1.8 * 1.8 * t[16]
+
+
+@needs_driver
 def test_simulate_ramulator_converges_and_keeps_traffic(setup):
     p, ptr, func = setup
     m2 = timing.simulate(p, ptr, func, HW)

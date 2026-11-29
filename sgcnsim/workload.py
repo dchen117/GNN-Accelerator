@@ -69,6 +69,33 @@ def _to_csr(x: torch.Tensor) -> sp.csr_matrix:
 
 
 @torch.no_grad()
+def fp32_forward(model, a_norm, x):
+    """Plain FP32 forward of a (Q)GCN in eval mode, keeping every hidden layer's output
+    X⁽ˡ⁾, l = 1 .. L−1 (what SGCN stores and reads back). Returns (logits, hidden).
+
+    Identity residual on model.residual_layers (Q-36 / G-08), in FP32:
+      pre   X⁽ˡ⁺¹⁾ = ReLU(Ã·X⁽ˡ⁾W + X⁽ˡ⁾)
+      post  X⁽ˡ⁺¹⁾ = ReLU(Ã·X⁽ˡ⁾W) + X⁽ˡ⁾
+    Every hidden layer is kept whatever the form (a 2026-11-25 edit had put the append inside
+    the post branch, so plain and pre models lost their hidden features; test_sgcnsim covers it).
+    """
+    hidden = []
+    L = len(model.weights)
+    for l, W in enumerate(model.weights):
+        h = torch.sparse.mm(a_norm, x @ W if not x.is_sparse else torch.sparse.mm(x, W))
+        res = x if l in model.residual_layers else None
+        if res is not None and model.res_form == "pre":
+            h = h + res
+        if l < L - 1:
+            h = torch.relu(h)
+        if res is not None and model.res_form == "post":
+            h = h + res
+        if l < L - 1:
+            hidden.append(h.detach().numpy().astype(np.float32))
+        x = h
+    return x, hidden
+
+
 def load_workload(run_dir: str, seed: int = 0) -> Workload:
     args = json.load(open(os.path.join(run_dir, "results.json")))["args"]
     if args["model"] != "gcn":
@@ -84,19 +111,7 @@ def load_workload(run_dir: str, seed: int = 0) -> Workload:
     ck = torch.load(_fp32_checkpoint(args, seed), weights_only=False)   # our own file
     model.load_state_dict(ck["model"])
     model.eval()                                   # quantize=False: plain FP32 forward
-    # forward pass, keeping every hidden layer's input
-    x, hidden = g.x, []
-    for l, W in enumerate(model.weights):
-        h = torch.sparse.mm(ops.a_norm, x @ W if not x.is_sparse else torch.sparse.mm(x, W))
-        res = x if l in model.residual_layers else None   # identity residual (Q-36 / G-08), FP32
-        if res is not None and model.res_form == "pre":
-            h = h + res
-        if l < len(model.weights) - 1:
-            h = torch.relu(h)
-        if res is not None and model.res_form == "post":
-            h = h + res
-            hidden.append(h.numpy().astype(np.float32))
-        x = h
+    x, hidden = fp32_forward(model, ops.a_norm, g.x)
     acc = float((x.argmax(1)[g.test_idx] == g.y[g.test_idx]).float().mean())
     a = ops.a_norm.coalesce()                      # rows = destinations, sorted row-major
     dst, src = a.indices().numpy()
