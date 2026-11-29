@@ -713,3 +713,10 @@ multiply-add in the 32 QN units + Residual Unpacker + X̄⁽ˡ⁾ DRAM round tri
 Input Buffer half (no new SRAM). Against the same 4-layer residual model with a free skip path:
 time ≈ 0%, energy +1.8 to +13.5% (all DRAM), area +0.040 mm² (+2.1%). A dedicated 64/256 KB
 residual buffer and a host-CPU fallback are both worse. Details: `docs/beyond-mega/03-residual-hw.md`.
+
+Staging changed to a single 32 KB slot (the whole idle Input Buffer half) instead of two 16 KB
+bank slots: subgraph k+1's skip fetch (≈ 130 cycles) waits for k's Encoder and still hides in
+the rest of k's combination (≥ 4,300 cycles). Ramulator rerun: time changes by at most 0.08%,
+energy by at most 0.015%, and no headline number moves (two-slot results kept in
+`runs/r3/residual_study_twoslot.json`). Staging in the Aggregation Buffer was considered and
+rejected (no room: psums fill 61–63.5 of 64 KB per half; 03-residual-hw.md §2.3).

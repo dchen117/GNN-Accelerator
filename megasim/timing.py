@@ -83,9 +83,11 @@ class HW:
     # Residual hardware (Q-36, R3; docs/beyond-mega/03-residual-hw.md). The skip operand X̄⁽ˡ⁾
     # of residual layer l is written to DRAM by the Encoder in sweep l (`x_res_w`) and read
     # back in sweep l+1 for subgraph k's Encoder (`x_res_r`). On chip it is staged in the
-    # Input Buffer half that the fused sweeps leave idle (`res_stage` bytes = its two 16 KB
-    # banks, one slot per bank, ping-pong over subgraphs: no new SRAM), unpacked to 32 values/cycle by the Residual Unpacker and added
-    # in the QN units (X̄ · r_d). `res_hw` = the chip has these units (their area is counted
+    # Input Buffer half that the fused sweeps leave idle (`res_stage` bytes, used as ONE slot:
+    # no new SRAM, no double buffering), unpacked to 32 values/cycle by the Residual Unpacker
+    # and added in the QN units (X̄ · r_d). One slot suffices because the next subgraph's fetch
+    # (~130 cycles) hides in the tail of this subgraph's combination after its Encoder ends
+    # (≥ 4,300 cycles); two 16 KB bank slots changed time by ≤ 0.08 % (03-residual-hw.md H4). `res_hw` = the chip has these units (their area is counted
     # even for a model without residual layers). `res_buf` > 0 adds a dedicated on-chip
     # residual buffer of that many bytes (alternative design): subgraphs whose X̄⁽ˡ⁾ fits in it
     # (in subgraph order) skip the DRAM round trip; its CACTI area/energy/leakage are counted.
@@ -603,7 +605,7 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
         info["layers"][l].update(
             res_bytes_total=float(res_bytes[l].sum()), res_sub_max_bytes=float(res_bytes[l].max()),
             res_onchip_subgraphs=int(keep.sum()),
-            res_stage_spills=int((res_bytes[l] > hw.res_stage // 2).sum()))   # > one bank slot
+            res_stage_spills=int((res_bytes[l] > hw.res_stage).sum()))   # > the staging slot
     info["sram"] = sram_accesses(prog, ptr, xs, edges, wtraf, eid_bytes, eid_resident, hw,
                                  res_stream)
     info["res_layers"] = sorted(res_lines)
@@ -686,29 +688,27 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
         agg_start_prev, agg_end_prev, ec_end_prev = t, t, w_done
         pending_w, pending_t = {}, t
         # Residual read (R3): subgraph k's skip rows are prefetched with its aggregation inputs
-        # into one of the two bank-sized slots of the staging half (ping-pong over the
-        # subgraphs that need a residual); a slot is freed when its subgraph's Encoder ends.
+        # into the single staging slot (the whole idle Input Buffer half); the slot is freed
+        # when the previous staged subgraph's Encoder ends.
         rl = l - 1 if (l - 1) in res_lines else None
-        stage_q: list = []                      # (enc_end time, bytes) of staged subgraphs
+        stage_end = [None]                      # Encoder end of the subgraph now in the slot
         res_wait = 0.0
 
         def res_ready(k):
             nonlocal res_wait
             if rl is None or not res_dram[rl][k]:
                 return t
-            # one slot = one Input Buffer bank (res_stage / 2 = 16 KB): the DRAM fill of the next
-            # subgraph and the Unpacker's reads of this one never share a single-ported bank.
-            # The slot is free once the Encoder of the subgraph staged two before has ended; a
-            # block larger than one bank (never seen; counted in res_stage_spills) takes both.
+            # The fetch of k is issued with k's other inputs (when k−1 starts aggregating), but
+            # not before the Encoder of the previously staged subgraph has drained the slot.
+            # Fill and Unpacker reads therefore never overlap in time, so they never contend
+            # for the half's single-ported banks. A block larger than the slot (never seen;
+            # counted in res_stage_spills) is modelled the same way, i.e. as if it fit.
             issue = agg_start_prev
-            if res_bytes[rl][k] > hw.res_stage // 2:
-                prev_ends = [e_ for e_, _ in stage_q[-2:]]
-            else:
-                prev_ends = [stage_q[-2][0]] if len(stage_q) >= 2 else []
-            issue = max([issue] + prev_ends)
+            if stage_end[0] is not None:
+                issue = max(issue, stage_end[0])
             res_wait += issue - agg_start_prev
             _, rdone = dram.xfer(issue, {"x_res_r": res_lines[rl][k]})
-            stage_q.append((None, res_bytes[rl][k]))
+            stage_end[0] = None                 # set to enc_end[k] once k is scheduled
             return rdone
         for k in range(K):
             rd = {"csc": csc_lines[k], "sparse_r": ctraf[l - 1].read_lines[k]}
@@ -728,8 +728,8 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
                 _, cdone = dram.xfer(a_s, crd, w_miss_addrs(w, k, l))
                 ec_s = max(a_e, ec_end_prev, res_ready(k))
                 enc_end[k] = ec_s + sizes[k] * e
-                if stage_q and stage_q[-1][0] is None:
-                    stage_q[-1] = (enc_end[k], stage_q[-1][1])
+                if rl is not None and res_dram[rl][k]:
+                    stage_end[0] = enc_end[k]
                 ec_e = max(ec_s + max(fused_t[k], cond_t[k]), cdone)
                 pending_w = {"sparse_w": ctraf[l].flush_lines_by_src_sub[k]}
                 if not b_onchip[l]:
