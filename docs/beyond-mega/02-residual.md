@@ -1,6 +1,6 @@
 # 02 — Residual connections on MEGA (ours)
 
-**Status (2026-11-25):** R1 (model + integer reference) and R2 (megasim functional model) implemented. R1 done. R3–R4 planned.
+**Status (2026-11-29):** R1 (model + integer reference), R2 (megasim functional model) and R3 (hardware design, timing/energy/area model and evaluation: `03-residual-hw.md`) done. R4 planned.
 Pointer entry: `docs/mega-kb/04-open-questions.md` Q-36.
 
 > **Bits in this document = bits/nz (changed 2026-11-27).** Every "bits" figure here is the
@@ -126,8 +126,9 @@ cycles.
    - With the residual term removed, the check fails from layer 2 on, so it does test the add.
    - `tests/test_megasim.py::test_encoder_residual_matches_float` covers both shift orderings.
    - `timing.simulate` refuses residual programs until R3.
-3. **R3:** timing, DRAM streams, buffer checks, the components above, energy and area; then
-   the improvements.
+3. **R3** (done 2026-11-29): timing, DRAM streams, buffer checks, the components above, energy
+   and area, and the alternatives (residual buffer, host fallback). Proposal and results:
+   `03-residual-hw.md`.
 4. **R4:** MEGA vs SGCN (`sgcnsim --residual`) on the same 4-layer models.
 
 ## Results
