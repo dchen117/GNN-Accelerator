@@ -31,9 +31,16 @@ def geo(v):
     return math.exp(sum(map(math.log, v)) / len(v)) if v else float("nan")
 
 
+def dram_bytes(r: dict) -> float:
+    """Total DRAM bytes of a run. megasim's summary reports MiB (2^20 B), sgcnsim's MB (10^6 B);
+    before 2026-11-29 the two were divided directly, overstating MEGA's DRAM reduction by
+    2^20 / 10^6 = 1.0486 (4.9 %)."""
+    return r["dram_MB_total"] * (1e6 if r.get("design") == "sgcn" else 2 ** 20)
+
+
 def ratios(mega: dict, sgcn: dict) -> dict:
     return {"speedup": sgcn["cycles"] / mega["cycles"],
-            "dram": sgcn["dram_MB_total"] / mega["dram_MB_total"],
+            "dram": dram_bytes(sgcn) / dram_bytes(mega),
             "energy": sgcn["energy"]["total_uJ"] / mega["energy"]["total_uJ"]}
 
 
@@ -55,7 +62,7 @@ def table(mega_runs: dict, sgcn_runs: dict) -> str:
                 paper_same[k].append(p[k])
         f = lambda k: f"{r[k]:.2f}× ({p[k]:.2f}×)" if p else f"{r[k]:.2f}×"
         rows.append(f"| {ds} | {m['time_us']:.1f} | {s['time_us']:.1f} | {f('speedup')} | "
-                    f"{m['dram_MB_total']:.2f} | {s['dram_MB_total']:.2f} | {f('dram')} | "
+                    f"{dram_bytes(m) / 1e6:.2f} | {dram_bytes(s) / 1e6:.2f} | {f('dram')} | "
                     f"{m['energy']['total_uJ']:.1f} | {s['energy']['total_uJ']:.1f} | {f('energy')} |")
     paper_all = {k: geo(a / b for a, b in PAPER[k].values()) for k in PAPER}
     rows.append("")

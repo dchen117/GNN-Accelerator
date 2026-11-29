@@ -7,6 +7,11 @@ runs, written to one JSON so every table of 04-mega-vs-sgcn.md comes from one pl
     python -m sgcnsim.study --set paper --seeds 1 2 --only cora pubmed --json runs/cmp/seeds.json
     python -m sgcnsim.study --set residual --bw 128 --only roman-empire --json runs/cmp/bw128.json
 
+--sgcn-comb-macs (sensitivity, added 2026-11-29): SGCN's combination engine width. Tab.V gives
+16 32-bit MACs, which is enough for MEGA's 2-layer GCNs (only the small output layer is
+combined there) but makes every 128 × 128 hidden layer cost N · 128² / 16 cycles at 4+ layers.
+The wider variants are charged their area (sgcnsim.energy.area).
+
 --bw sets the DRAM bandwidth of both designs (GB/s at 1 GHz; 2^k × 32: whole HBM1 channels
 are added or removed, megasim.dram.ramulator.channels_for), for the C6/R6 sweep.
 
@@ -42,6 +47,7 @@ from megasim import sim as mega_sim
 from megasim.program import load_program
 from megasim.residual_study import operating_points
 from . import sim as sgcn_sim, timing as st
+from .compare import dram_bytes
 
 PAPER = ["cora", "citeseer", "pubmed", "nell"]
 RES_DATASETS = ["minesweeper", "tolokers", "questions", "roman-empire"]
@@ -89,7 +95,8 @@ def mega_free(run_dir: str, seed: int, hw: mt.HW) -> dict:
 
 
 def run_workload(w: dict, seed: int, mega_hw: mt.HW, sgcn_hw: st.HW, skip_free: bool) -> dict:
-    rec = dict(w, seed=seed, bw_GBps=mega_hw.dram_bytes_per_cycle * mega_hw.clock_ghz)
+    rec = dict(w, seed=seed, bw_GBps=mega_hw.dram_bytes_per_cycle * mega_hw.clock_ghz,
+               sgcn_comb_macs=sgcn_hw.comb_macs)
     t0 = time.time()
     rec["mega"] = mega_sim.simulate_run(w["run"], seed, hw=mega_hw)
     has_res = w["form"] != "plain"
@@ -108,18 +115,21 @@ def main(argv=None):
     p.add_argument("--only", nargs="*", default=None, help="dataset names")
     p.add_argument("--no-free", action="store_true", help="skip the skip-free reference runs")
     p.add_argument("--bw", type=float, default=256.0, help="DRAM GB/s for both designs")
+    p.add_argument("--sgcn-comb-macs", type=int, default=16, help="SGCN combination MACs (Tab.V: 16)")
     p.add_argument("--json", required=True)
     a = p.parse_args(argv)
-    mega_hw, sgcn_hw = mt.HW(dram_bytes_per_cycle=a.bw), st.HW(dram_bytes_per_cycle=a.bw)
+    mega_hw = mt.HW(dram_bytes_per_cycle=a.bw)
+    sgcn_hw = st.HW(dram_bytes_per_cycle=a.bw, comb_macs=a.sgcn_comb_macs)
     out = []
     for seed in a.seeds:
         for w in workloads(a.set, a.only):
             r = run_workload(w, seed, mega_hw, sgcn_hw, a.no_free)
             out.append(r)
             m, s = r["mega"], r["sgcn"]
+            # megasim's dram_MB is MiB, sgcnsim's MB (compare.dram_bytes): print MB for both
             print(f"{w['dataset']:13s} L{w['L']} {w['form']:5s} s{seed}  MEGA {m['time_us']:9.1f} us "
-                  f"{m['dram_MB_total']:8.2f} MB {m['energy']['total_uJ']:9.1f} uJ | SGCN "
-                  f"{s['time_us']:9.1f} us {s['dram_MB_total']:8.2f} MB {s['energy']['total_uJ']:9.1f} uJ"
+                  f"{dram_bytes(m) / 1e6:8.2f} MB {m['energy']['total_uJ']:9.1f} uJ | SGCN "
+                  f"{s['time_us']:9.1f} us {dram_bytes(s) / 1e6:8.2f} MB {s['energy']['total_uJ']:9.1f} uJ"
                   f" | speedup {s['cycles'] / m['cycles']:.2f}x  [{r['wall_s']:.0f}s]", flush=True)
             with open(a.json, "w") as f:
                 json.dump(out, f, indent=1, default=float)

@@ -216,6 +216,13 @@ python -m sgcnsim.compare runs/hw/megasim_m3.json runs/hw/sgcn.json
 MEGA uses S-15's X̄⁽⁰⁾ position format (`docs/simulator/00-design.md`). Paper values (MEGA ÷
 SGCN) are in parentheses.
 
+**Correction (2026-11-29):** megasim's `dram_MB` is MiB (2²⁰ B) and sgcnsim's is MB (10⁶ B).
+The table below divided them directly, so MEGA's MB column is 4.9% low and every DRAM
+reduction 4.9% high: Cora 10.07×, CiteSeer 5.67×, PubMed 17.50×, NELL 4.73×, geomean 8.29×
+(not 8.70×). Time and energy are unaffected (energy is computed from bytes).
+`sgcnsim.compare` and `megasim.report` now compare bytes. Current numbers:
+`docs/beyond-mega/04-mega-vs-sgcn.md`.
+
 | dataset | MEGA µs | SGCN µs | speedup | MEGA MB | SGCN MB | DRAM reduction | MEGA µJ | SGCN µJ | energy saving |
 |---|---|---|---|---|---|---|---|---|---|
 | Cora | 58.8 | 291.0 | 4.95× (2.79×) | 1.33 | 14.09 | 10.56× (2.84×) | 97.8 | 935.1 | 9.56× (2.88×) |
