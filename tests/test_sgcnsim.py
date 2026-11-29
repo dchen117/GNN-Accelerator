@@ -166,3 +166,12 @@ def test_fp32_forward_keeps_every_hidden_layer(residual, form):
         assert np.allclose(a_, b_, atol=1e-5)
     if form == "pre" or not residual:
         assert all((hh >= 0).all() for hh in hidden)        # ReLU outputs
+
+
+def test_area_estimate_scales_with_macs():
+    from dataclasses import replace
+    a = energy.area(HW)
+    assert a["area_split_mm2"]["cache"] > 1.0                 # CACTI 392 KB
+    assert 0.4 < a["compute_area_mm2"] < 0.8                   # gate-count estimate (D3)
+    b = energy.area(replace(HW, comb_macs=64))
+    assert abs((b["area_mm2"] - a["area_mm2"]) - 48 * 9000 * 0.5 / 0.7 * 1e-6) < 1e-9

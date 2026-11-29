@@ -39,7 +39,9 @@ def table(res: dict, base: dict | None = None) -> str:
         if base and name in base:
             b = base[name]
             sp = b["cycles"] / r["cycles"]
-            dr = b["dram_MB_total"] / r["dram_MB_total"]
+            # megasim reports MiB, sgcnsim MB (10^6 B): compare bytes (fixed 2026-11-29)
+            mb = lambda x: x["dram_MB_total"] * (1e6 if x.get("design") == "sgcn" else 2 ** 20)
+            dr = mb(b) / mb(r)
             en = b["energy"]["total_uJ"] / e["total_uJ"]
             geo["speedup"].append(sp), geo["dram"].append(dr), geo["energy"].append(en)
             row += [f"{sp:.2f}", f"{dr:.2f}", f"{en:.2f}"] + \
