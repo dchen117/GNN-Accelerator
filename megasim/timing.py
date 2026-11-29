@@ -80,6 +80,18 @@ class HW:
     # per cycle and sets up to this many indices per cycle (8 keeps it within 1 % of the
     # bitmap-scan rate on our datasets; 4 costs up to +23 % on Cora).
     expander_idx: int = 8
+    # Residual hardware (Q-36, R3; docs/beyond-mega/03-residual-hw.md). The skip operand X̄⁽ˡ⁾
+    # of residual layer l is written to DRAM by the Encoder in sweep l (`x_res_w`) and read
+    # back in sweep l+1 for subgraph k's Encoder (`x_res_r`). On chip it is staged in the
+    # Input Buffer half that the fused sweeps leave idle (`res_stage` bytes, ping-pong over
+    # subgraphs: no new SRAM), unpacked to 32 values/cycle by the Residual Unpacker and added
+    # in the QN units (X̄ · r_d). `res_hw` = the chip has these units (their area is counted
+    # even for a model without residual layers). `res_buf` > 0 adds a dedicated on-chip
+    # residual buffer of that many bytes (alternative design): subgraphs whose X̄⁽ˡ⁾ fits in it
+    # (in subgraph order) skip the DRAM round trip; its CACTI area/energy/leakage are counted.
+    res_hw: bool = False
+    res_stage: int = 32 * 1024
+    res_buf: int = 0
 
     @property
     def region_bytes(self) -> int:       # Sparse Buffer: 16 equal regions (Q-27)
@@ -308,6 +320,8 @@ def weight_traffic(x: SparseRows, layer, ptr: np.ndarray, hw: HW) -> dict:
     rbytes = -(-row_bits(layer.F_out) // 8)
     w_bytes = layer.F_in * rbytes
     tab_bytes = layer.deg_values.size * 5 + layer.F_out * 4   # (b, α′, e) + (c, γ) entries
+    if getattr(layer, "res", None) is not None:
+        tab_bytes += layer.deg_values.size * 2                # r_d, 16 bit (Q-36)
     load = -(-(w_bytes + tab_bytes) // hw.line)
     K = ptr.size - 1
     if w_bytes + tab_bytes <= hw.weight_buf:
@@ -351,7 +365,7 @@ def w_miss_addrs(w: dict, k: int, layer: int) -> dict:
 
 # --------------------------------------------------------------------------- SRAM accesses
 def sram_accesses(prog: Program, ptr: np.ndarray, xs: list, edges: list, wtraf: list,
-                  eid_bytes: int, eid_resident: bool, hw: HW) -> dict:
+                  eid_bytes: int, eid_resident: bool, hw: HW, res_stream: dict | None = None) -> dict:
     """Bytes read and written per on-chip buffer over the whole run (S-14), for the energy
     model. They do not depend on timing. Per layer l (X̄ = xs[l], F2 = F_out):
       Input      write: X̄ packages + bitmaps + 2 B degree index per node (from DRAM for l = 0,
@@ -367,6 +381,8 @@ def sram_accesses(prog: Program, ptr: np.ndarray, xs: list, edges: list, wtraf: 
                  (4 B per external pair) loaded once if resident, read per combination sweep
       Agg.       per edge: read + write F2 16-bit partial sums; Encoder reads every node's
                  F2 sums once
+      Residual   (R3) res_stream[l] = (bytes of X̄⁽ˡ⁾ going through DRAM, bytes kept in the
+                 dedicated residual buffer) for each residual layer l
     """
     n = prog.graph.n
     acc = {b: {"read": 0.0, "write": 0.0} for b in
@@ -397,6 +413,18 @@ def sram_accesses(prog: Program, ptr: np.ndarray, xs: list, edges: list, wtraf: 
             acc["edge_buf"]["write"] += eid_bytes
         acc["agg_buf"]["read"] += float(e.edges.sum()) * lay.F_out * 2 + n * lay.F_out * 2
         acc["agg_buf"]["write"] += float(e.edges.sum()) * lay.F_out * 2
+        if lay.res is not None and res_stream is not None:
+            # residual X̄⁽ˡ⁾ (packages + bitmaps): read out of the Input Buffer by the DMA that
+            # writes it to DRAM (sweep l), written into the staging half on its way back and
+            # read once by the Residual Unpacker (sweep l+1). Subgraphs kept in the dedicated
+            # residual buffer instead are written/read there.
+            xr_dram, xr_buf = res_stream[l]
+            acc["input_buf"]["read"] += xr_dram + xr_dram     # DMA out + Unpacker
+            acc["input_buf"]["write"] += xr_dram              # staging fill from DRAM
+            acc["input_buf"]["read"] += xr_buf                # Encoder output → residual buffer
+            acc.setdefault("res_buf", {"read": 0.0, "write": 0.0})
+            acc["res_buf"]["write"] += xr_buf
+            acc["res_buf"]["read"] += xr_buf
     return {b: {k: float(v) for k, v in d.items()} for b, d in acc.items()}
 
 
@@ -513,9 +541,8 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
     [ptr[k], ptr[k+1]). `func` is functional.run(prog) (gives each layer's X̄).
     `dram` defaults to the M2 bandwidth server; megasim.dram.ramulator passes a LatencyDram.
     The DRAM object (with its call log) is returned as report.dram."""
-    # Residual layers (Q-36) need the X̄⁽ˡ⁾ round trip, its Decoder and the Encoder add: not
-    # modelled yet (milestone R3). Refuse instead of reporting a residual-free schedule.
-    assert all(l.res is None for l in prog.layers), "residual timing is not modelled yet (R3)"
+    has_res = any(l.res is not None for l in prog.layers)
+    assert hw.res_hw or not has_res, "residual layers need HW(res_hw=True) (R3)"
     g, L, K = prog.graph, len(prog.layers), ptr.size - 1
     n = g.n
     sub = np.repeat(np.arange(K), np.diff(ptr))
@@ -558,7 +585,28 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
             li["x_spill_subgraphs"] = int((sub_bytes > hw.input_buf // 2).sum())
         info["layers"].append(li)
     info["eid_resident"] = bool(eid_resident)
-    info["sram"] = sram_accesses(prog, ptr, xs, edges, wtraf, eid_bytes, eid_resident, hw)
+    # ---- residual skip operand X̄⁽ˡ⁾ (R3): lines/bytes per subgraph, and which subgraphs the
+    # optional dedicated residual buffer keeps on chip (first ones that fit, subgraph order)
+    res_lines, res_bytes, res_dram = {}, {}, {}
+    res_stream = {}
+    for l, lay in enumerate(prog.layers):
+        if lay.res is None:
+            continue
+        assert 0 < l < L - 1, "residual layers are hidden → hidden (Q-36 decision 1)"
+        pl, pb = package_lines(xs[l], lay.bits, ptr, hw)
+        bl, bb = bitmap_lines(xs[l], ptr, hw)
+        res_lines[l] = pl + bl
+        res_bytes[l] = (pb + bb) / 8
+        keep = np.cumsum(res_bytes[l]) <= hw.res_buf
+        res_dram[l] = ~keep
+        res_stream[l] = (float(res_bytes[l][~keep].sum()), float(res_bytes[l][keep].sum()))
+        info["layers"][l].update(
+            res_bytes_total=float(res_bytes[l].sum()), res_sub_max_bytes=float(res_bytes[l].max()),
+            res_onchip_subgraphs=int(keep.sum()),
+            res_stage_spills=int((res_bytes[l] > hw.res_stage).sum()))
+    info["sram"] = sram_accesses(prog, ptr, xs, edges, wtraf, eid_bytes, eid_resident, hw,
+                                 res_stream)
+    info["res_layers"] = sorted(res_lines)
 
     t = 0.0
     # ================================================================ sweep 0: combine layer 0
@@ -637,6 +685,27 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
         enc_end = [t] * K
         agg_start_prev, agg_end_prev, ec_end_prev = t, t, w_done
         pending_w, pending_t = {}, t
+        # Residual read (R3): subgraph k's skip rows are prefetched with its aggregation inputs
+        # into the staging half (res_stage bytes, freed when that subgraph's Encoder ends);
+        # if the staging half is full, the prefetch waits for the oldest subgraph to drain.
+        rl = l - 1 if (l - 1) in res_lines else None
+        stage_q: list = []                      # (enc_end time, bytes) of staged subgraphs
+        res_wait = 0.0
+
+        def res_ready(k):
+            nonlocal res_wait
+            if rl is None or not res_dram[rl][k]:
+                return t
+            need = min(res_bytes[rl][k], hw.res_stage)   # > res_stage: streams through (counted)
+            issue = agg_start_prev
+            live = [(e_, b_) for e_, b_ in stage_q if e_ > issue]
+            live.sort()
+            while live and sum(b_ for _, b_ in live) + need > hw.res_stage:
+                issue = max(issue, live.pop(0)[0])
+            res_wait += issue - agg_start_prev
+            _, rdone = dram.xfer(issue, {"x_res_r": res_lines[rl][k]})
+            stage_q.append((None, need))
+            return rdone
         for k in range(K):
             rd = {"csc": csc_lines[k], "sparse_r": ctraf[l - 1].read_lines[k]}
             if not b_onchip[l - 1]:
@@ -653,12 +722,18 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
                 if not eid_resident:
                     crd["eid"] = eid_lines_by_sub[k]
                 _, cdone = dram.xfer(a_s, crd, w_miss_addrs(w, k, l))
-                ec_s = max(a_e, ec_end_prev)
+                ec_s = max(a_e, ec_end_prev, res_ready(k))
                 enc_end[k] = ec_s + sizes[k] * e
+                if stage_q and stage_q[-1][0] is None:
+                    stage_q[-1] = (enc_end[k], stage_q[-1][1])
                 ec_e = max(ec_s + max(fused_t[k], cond_t[k]), cdone)
                 pending_w = {"sparse_w": ctraf[l].flush_lines_by_src_sub[k]}
                 if not b_onchip[l]:
                     pending_w["b_int_w"] = b_lines[l][k]
+                if l in res_lines and res_dram[l][k]:
+                    # the Encoder just produced X̄⁽ˡ⁾_k; layer l's own Encoder (next sweep)
+                    # needs it again as the skip operand: posted write, like B̄ (R3)
+                    pending_w["x_res_w"] = res_lines[l][k]
             else:
                 ec_s = max(a_e, ec_end_prev)
                 ec_e = enc_end[k] = ec_s + sizes[k] * e
@@ -671,6 +746,11 @@ def simulate(prog: Program, ptr: np.ndarray, func: list[LayerResult], hw: HW = H
         dram.xfer(pending_t, pending_w)
         s.end = max(ec_end_prev, dram.free) + (hw.fill if fused else 0)
         s.busy = {"agg": float(edges[l - 1].agg_cycles.sum()), "enc": float(n * e)}
+        if rl is not None:
+            # the Residual Unpacker and the QN units' skip multiply-add run in lockstep with
+            # the Encoder (32 values per cycle), so they are busy exactly when it is
+            s.busy.update(res_unpack=float(n * e), res_add=float(n * e))
+            s.notes["res_stage_wait_cycles"] = float(res_wait)
         if fused:
             s.busy.update(comb=float(comb[l].sum()), condense=float(cond[l].sum()))
         s.dram_lines = {k: v - lines0.get(k, 0) for k, v in dram.lines.items()}

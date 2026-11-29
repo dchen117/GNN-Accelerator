@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from dataclasses import replace
 
 import numpy as np
 
@@ -28,6 +29,8 @@ def simulate_run(run_dir: str, seed: int = 0, hw: timing.HW = timing.HW(),
                  dram: str = "ramulator") -> dict:
     t0 = time.time()
     prog, _ = load_program(run_dir, seed)
+    if any(l.res is not None for l in prog.layers) and not hw.res_hw:
+        hw = replace(hw, res_hw=True)     # a residual model needs the residual units (R3)
     part = partition.partition(prog)
     prog = partition.relabel(prog, part.order)
     t1 = time.time()
@@ -64,8 +67,12 @@ def main(argv=None):
     p.add_argument("--dram", choices=["ramulator", "m2"], default="ramulator")
     p.add_argument("--x0-format", choices=["auto", "bitmap", "index"], default="auto",
                    help="DRAM format of X̄⁽⁰⁾'s non-zero positions (S-15); bitmap = M3 accounting")
+    p.add_argument("--res-hw", action="store_true",
+                   help="chip has the residual units even for plain models (area counted; R3)")
+    p.add_argument("--res-buf-kb", type=int, default=0,
+                   help="dedicated on-chip residual buffer (alternative design, R3)")
     a = p.parse_args(argv)
-    hw = timing.HW(x0_format=a.x0_format)
+    hw = timing.HW(x0_format=a.x0_format, res_hw=a.res_hw, res_buf=a.res_buf_kb * 1024)
     out = []
     for r in a.runs:
         res = simulate_run(r, a.seed, hw=hw, dram=a.dram)
