@@ -105,9 +105,33 @@ def trace_from_log(log: list, hw: timing.HW) -> Trace:
                  addr=addr_log[sel].astype(np.uint64), write=wr_log[sel], order=order)
 
 
-def replay(trace: Trace, workdir: str | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
+def channels_for(hw) -> int:
+    """HBM1 channels for the timing model's bandwidth: one channel = 128 bit × 2 Gb/s = 32 GB/s.
+    256 GB/s (MEGA Tab.IV) = the 8-channel stack of hbm_config.py. Other bandwidths (the
+    sweep of 04-mega-vs-sgcn-plan.md C6/R6) add or remove whole channels, so per-channel
+    timing, row buffers and the address mapping stay those of HBM1."""
+    c = hw.dram_bytes_per_cycle * hw.clock_ghz / 32.0
+    assert c == int(c) and int(c) & (int(c) - 1) == 0, f"{hw.dram_bytes_per_cycle} B/cycle is not 2^k channels"
+    return int(c)
+
+
+def config_for(channels: int) -> Path:
+    """The 8-channel config with its controller list resized (all controllers are identical);
+    written once next to it as hbm1_<GB/s>GBps.yaml."""
+    if channels == 8:
+        return CONFIG
+    path = HERE / f"hbm1_{channels * 32}GBps.yaml"
+    if not path.exists():
+        cfg = yaml.safe_load(CONFIG.read_text())
+        ctrls = cfg["memory_system"]["controllers"]
+        cfg["memory_system"]["controllers"] = [ctrls[0]] * channels
+        path.write_text(yaml.safe_dump(cfg, sort_keys=False))
+    return path
+
+
+def replay(trace: Trace, workdir: str | None = None, channels: int = 8) -> tuple[np.ndarray, np.ndarray, dict]:
     """Run the driver. Returns (first, last) completion cycles indexed like the log (−1 for
-    empty batches) and Ramulator's stats."""
+    empty batches) and Ramulator's stats. `channels` (channels_for(hw)) picks the bandwidth."""
     if not DRIVER.exists() or not CONFIG.exists():
         raise FileNotFoundError(f"{DRIVER} / {CONFIG} missing: run megasim/dram/build.sh")
     with tempfile.TemporaryDirectory(dir=workdir) as d:
@@ -117,7 +141,8 @@ def replay(trace: Trace, workdir: str | None = None) -> tuple[np.ndarray, np.nda
         trace.addr.astype(np.uint64).tofile(p + ".addr")
         trace.write.astype(np.uint8).tofile(p + ".write")
         o = os.path.join(d, "out")
-        subprocess.run([str(DRIVER), str(CONFIG), p, o], check=True, capture_output=True)
+        subprocess.run([str(DRIVER), str(config_for(channels)), p, o, str(channels)], check=True,
+                       capture_output=True)
         first_s = np.fromfile(o + ".first", dtype=np.int64)
         last_s = np.fromfile(o + ".last", dtype=np.int64)
         stats = parse_stats(Path(o + ".stats").read_text())
@@ -178,7 +203,7 @@ def fixed_point(run, hw, iters: int = 6, tol: float = 1e-3, workdir: str | None 
     prev = None
     for it in range(iters):
         tr = trace_from_log(rep.dram.log, hw)
-        first, last, stats = replay(tr, workdir)
+        first, last, stats = replay(tr, workdir, channels_for(hw))
         t_log = np.array([np.ceil(e[0]) for e in rep.dram.log], dtype=np.int64)
         lf, ll = latencies(t_log, first, last)
         if prev is not None and relax < 1:

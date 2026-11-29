@@ -133,3 +133,36 @@ def test_residual_reads():
     assert np.array_equal(base.phases[3].acc_addr, res.phases[3].acc_addr)
     rep = T.schedule(res, HW)
     assert rep.total_cycles >= T.schedule(base, HW).total_cycles * 0.99
+
+
+@pytest.mark.parametrize("residual,form", [(False, "pre"), (True, "pre"), (True, "post")])
+def test_fp32_forward_keeps_every_hidden_layer(residual, form):
+    # Regression (2026-11-25 → 11-29): the hidden-feature append had slipped into the post
+    # branch, so plain and pre-residual models returned no hidden layers.
+    import torch
+    from mega_pt.model import QGCN
+    from sgcnsim.workload import fp32_forward
+    torch.manual_seed(0)
+    n, dims = 20, [12, 8, 8, 8, 3]
+    m = QGCN(dims, 8, residual=residual, res_form=form).eval()
+    a = torch.eye(n).to_sparse()
+    x = torch.randn(n, dims[0])
+    logits, hidden = fp32_forward(m, a, x)
+    assert len(hidden) == len(dims) - 2 and logits.shape == (n, 3)
+    # reference, written out: Ã = I so h = X W (+ X on residual layers)
+    ref, h = [], x
+    for l, W in enumerate(m.weights):
+        z = h @ W.detach()
+        r = l in m.residual_layers
+        if r and form == "pre":
+            z = z + h
+        if l < len(dims) - 2:
+            z = torch.relu(z)
+            if r and form == "post":
+                z = z + h
+            ref.append(z.numpy())
+        h = z
+    for a_, b_ in zip(hidden, ref):
+        assert np.allclose(a_, b_, atol=1e-5)
+    if form == "pre" or not residual:
+        assert all((hh >= 0).all() for hh in hidden)        # ReLU outputs

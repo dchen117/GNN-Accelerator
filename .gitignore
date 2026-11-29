@@ -7,3 +7,6 @@ data/
 runs/
 megasim/dram/replay
 sgcnsim/_cache.so
+# bandwidth-sweep HBM configs, generated on demand by megasim.dram.ramulator.config_for
+megasim/dram/hbm1_*GBps.yaml
+!megasim/dram/hbm1_256GBps.yaml

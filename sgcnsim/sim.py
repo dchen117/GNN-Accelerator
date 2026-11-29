@@ -36,9 +36,9 @@ def calibrate(plan, hw: timing.HW) -> tuple[list, float]:
         if tr.addr.size == 0:
             bw.append(hw.dram_bytes_per_cycle)
             continue
-        _, last, _ = R.replay(tr)
+        _, last, _ = R.replay(tr, channels=R.channels_for(hw))
         bw.append(tr.addr.size * hw.line / (last.max() + 1))
-    first, _, _ = R.replay(R.trace_from_log([(0.0, {"sg_topo": 1.0}, {})], hw))
+    first, _, _ = R.replay(R.trace_from_log([(0.0, {"sg_topo": 1.0}, {})], hw), channels=R.channels_for(hw))
     return bw, float(first[0] + 1)
 
 
@@ -50,7 +50,7 @@ def simulate_ramulator(plan, hw: timing.HW):
     bw, lat = calibrate(plan, hw)
     rep = timing.schedule(plan, hw, timing.BackfillDram(hw, bw, lat))
     tr = R.trace_from_log(rep.dram.log, hw)
-    _, last, st = R.replay(tr)
+    _, last, st = R.replay(tr, channels=R.channels_for(hw))
     ram = {"phase_bw_GBps": [b * hw.clock_ghz for b in bw],
            "phase_bw_efficiency": [b / hw.dram_bytes_per_cycle for b in bw],
            "unloaded_latency": lat, "lines": int(tr.addr.size),

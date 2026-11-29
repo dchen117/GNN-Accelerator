@@ -46,14 +46,19 @@ constexpr int kLineBytes = 64;
 constexpr int kTxBytes = 32;              // HBM1: 128 bit x BL2
 constexpr int kTxPerLine = kLineBytes / kTxBytes;
 constexpr int kTxPerChannelCycle = 2;     // DMA issue width per channel (one line per cycle)
-constexpr int kChannels = 8;              // must match hbm_config.py
+// Channel count: argv[4] (default 8 = the 256 GB/s stack of hbm_config.py). It must match the
+// number of controllers in the config; ramulator.py generates configs for the bandwidth sweep
+// (04-mega-vs-sgcn-plan.md, C6/R6) by repeating the 32 GB/s channel. Power of two, <= 64.
+int kChannels = 8;
+int kChannelBits = 3;
+constexpr int kMaxChannels = 64;
 constexpr int kChannelShift = 6;          // CacheLineInterleave with interleave_bits = 1
 // HBM1_4Gb per channel: 4 bank groups x 4 banks x 16384 rows x 64 transactions (2 KB rows)
 constexpr int kBgBits = 2, kBankBits = 2, kRowBits = 14, kColBits = 6;
 
 // Address mapping (ours, S-13). From the physical byte address A, MSB to LSB:
-//     row(14) | bank(2) | column[5:1](5) | bankgroup(2) | channel(3) | column[0](1) | byte(5)
-// i.e. 64 B lines go round the 8 channels; a channel's consecutive lines go round its 4 bank
+//     row(14) | bank(2) | column[5:1](5) | bankgroup(2) | channel(log2 C) | column[0](1) | byte(5)
+// i.e. 64 B lines go round the C channels (C = 8 at 256 GB/s); a channel's consecutive lines go round its 4 bank
 // groups (consecutive column commands to different bank groups need only tCCD_S = 1, to the
 // same group tCCD_L = 2), then along the open 2 KB row; both 32 B halves of a line are in the
 // same row. Ramulator's controller uses RoBaRaCoCh (column bits lowest after the channel), so
@@ -61,7 +66,7 @@ constexpr int kBgBits = 2, kBankBits = 2, kRowBits = 14, kColBits = 6;
 uint64_t remap(uint64_t A) {
   uint64_t half = (A >> 5) & 1;
   uint64_t ch = (A >> kChannelShift) & (kChannels - 1);
-  uint64_t rest = A >> 9;                               // line index inside the channel
+  uint64_t rest = A >> (kChannelShift + kChannelBits);  // line index inside the channel
   uint64_t bg = rest & ((1 << kBgBits) - 1);
   rest >>= kBgBits;
   uint64_t colhi = rest & ((1 << (kColBits - 1)) - 1);
@@ -74,8 +79,8 @@ uint64_t remap(uint64_t A) {
   uint64_t tx = col | (bg << kColBits) | (bank << (kColBits + kBgBits)) |
                 (row << (kColBits + kBgBits + kBankBits));
   uint64_t intra = tx << 5;                             // + byte offset 0
-  // CacheLineInterleave(interleave_bits = 1): channel bits sit at [8:6]
-  return ((intra >> 6) << 9) | (ch << 6) | (intra & 63);
+  // CacheLineInterleave(interleave_bits = 1): channel bits sit at [6 + log2 C - 1 : 6]
+  return ((intra >> 6) << (kChannelShift + kChannelBits)) | (ch << 6) | (intra & 63);
 }
 
 template <typename T>
@@ -98,11 +103,18 @@ void write_array(const std::string& path, const std::vector<T>& v) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 4) {
-    std::cerr << "usage: replay <config.yaml> <trace prefix> <out prefix>\n";
+  if (argc != 4 && argc != 5) {
+    std::cerr << "usage: replay <config.yaml> <trace prefix> <out prefix> [channels=8]\n";
     return 2;
   }
   const std::string cfg_path = argv[1], tr = argv[2], out = argv[3];
+  if (argc == 5) {
+    kChannels = std::stoi(argv[4]);
+    kChannelBits = 0;
+    while ((1 << kChannelBits) < kChannels) kChannelBits++;
+    if ((1 << kChannelBits) != kChannels || kChannels > kMaxChannels)
+      throw std::runtime_error("channels must be a power of two <= 64");
+  }
 
   auto batch_t = read_array<int64_t>(tr + ".batch_t");
   auto batch_ptr = read_array<int64_t>(tr + ".batch_ptr");
@@ -139,8 +151,8 @@ int main(int argc, char** argv) {
   for (int64_t b = 1; b < B; b++)
     if (batch_t[b] < batch_t[b - 1]) throw std::runtime_error("batches must be sorted by issue time");
 
-  std::deque<int64_t> fifo[kChannels];          // request indices
-  int half[kChannels] = {0};                     // transactions of the head line already sent
+  std::deque<int64_t> fifo[kMaxChannels];       // request indices (first kChannels used)
+  int half[kMaxChannels] = {0};                     // transactions of the head line already sent
   int64_t next_batch = 0, in_fifo = 0, in_flight = 0, refused = 0;
 
   while (next_batch < B || in_fifo > 0 || in_flight > 0) {
