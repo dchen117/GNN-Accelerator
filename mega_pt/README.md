@@ -705,3 +705,11 @@ points below the 4-layer residual models at those bits (Tolokers GraphSage ties 
 storing 7 hidden inputs instead of 3. Questions GraphSage residual: 73.50 @ 3.00 (FP32 73.59), −0.3 vs 4 layers. Four plain-Questions/
 Roman jobs and one floor job skipped (cannot change the conclusions; see doc).
 Note: 8-layer QAT on Questions / Roman-Empire GraphSage peaks at 5–6 GB; run ≤ 2 at once in 15 GB.
+
+### 2026-11-29 — R3: residual hardware proposal and evaluation
+
+`python -m megasim.residual_study --dram ramulator --json runs/r3/residual_study.json`. Skip
+multiply-add in the 32 QN units + Residual Unpacker + X̄⁽ˡ⁾ DRAM round trip staged in the idle
+Input Buffer half (no new SRAM). Against the same 4-layer residual model with a free skip path:
+time ≈ 0%, energy +1.8 to +13.5% (all DRAM), area +0.040 mm² (+2.1%). A dedicated 64/256 KB
+residual buffer and a host-CPU fallback are both worse. Details: `docs/beyond-mega/03-residual-hw.md`.
