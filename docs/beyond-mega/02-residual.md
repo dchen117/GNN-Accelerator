@@ -1,6 +1,6 @@
 # 02 — Residual connections on MEGA (ours)
 
-**Status (2026-11-29):** R1 (model + integer reference), R2 (megasim functional model) and R3 (hardware design, timing/energy/area model and evaluation: `03-residual-hw.md`) done. R4 planned.
+**Status (2026-11-29):** R1 (model + integer reference), R2 (megasim functional model) and R3 (hardware design, timing/energy/area model and evaluation: `03-residual-hw.md`) done. R4 (MEGA + R3 vs SGCN, GCN) done: `04-mega-vs-sgcn.md`.
 Pointer entry: `docs/mega-kb/04-open-questions.md` Q-36.
 
 > **Bits in this document = bits/nz (changed 2026-11-27).** Every "bits" figure here is the
@@ -129,7 +129,7 @@ cycles.
 3. **R3** (done 2026-11-29): timing, DRAM streams, buffer checks, the components above, energy
    and area, and the alternatives (residual buffer, host fallback). Proposal and results:
    `03-residual-hw.md`.
-4. **R4:** MEGA vs SGCN (`sgcnsim --residual`) on the same 4-layer models.
+4. **R4:** MEGA vs SGCN (`sgcnsim --residual`) on the same 4-layer models. Done 2026-11-30: `04-mega-vs-sgcn.md`.
 
 ## Results
 

@@ -720,3 +720,16 @@ the rest of k's combination (≥ 4,300 cycles). Ramulator rerun: time changes by
 energy by at most 0.015%, and no headline number moves (two-slot results kept in
 `runs/r3/residual_study_twoslot.json`). Staging in the Aggregation Buffer was considered and
 rejected (no room: psums fill 61–63.5 of 64 KB per half; 03-residual-hw.md §2.3).
+
+### 2026-11-30 — MEGA vs SGCN (general and residual), GCN only
+
+Plan `docs/beyond-mega/04-mega-vs-sgcn-plan.md` (decisions D1–D5), results
+`docs/beyond-mega/04-mega-vs-sgcn.md`, full tables `04-mega-vs-sgcn-tables.md`; tooling
+`sgcnsim/study.py`, `layer_stats.py`, `acc_cost.py`, `study_report.py`, `study_tables.py`.
+MEGA ÷ SGCN geomeans (speedup / DRAM / energy): paper set 2L 5.5× / 8.3× / 8.1×; heterophilic 2L
+5.1× / 12.7× / 13.0×; 4L residual 19.7× / 7.5× / 10.5× with Tab.V's 16-MAC SGCN, 4.1× / 7.5× /
+8.4× with a 256-MAC SGCN; 8L residual 29.1× / 4.6× / 8.5×. SGCN's skip path is free; MEGA's
+costs +2.5–26% DRAM at 4 layers, time ≈ 0 down to 128 GB/s. Fixes on the way: sgcnsim hidden
+features (since 9dd41bd), MiB vs MB in DRAM ratios (−4.9% on every past DRAM reduction),
+Ramulator channel count, damped fixed point for oscillating MEGA runs (Questions at 64 GB/s).
+

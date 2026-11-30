@@ -99,7 +99,7 @@ def t_skip(recs):
     rows = ["| workload | MEGA Δtime | MEGA ΔDRAM | MEGA Δenergy | SGCN Δtime | SGCN ΔDRAM | "
             "SGCN Δenergy | MEGA ΔMB / ΔµJ | SGCN ΔMB / ΔµJ |", "|" + "---|" * 9]
     for r in recs:
-        if "mega_free" not in r:
+        if "mega_free" not in r or "sgcn_free" not in r:     # --no-free / reused-MEGA runs
             continue
         row = [label(r)]
         absd = []

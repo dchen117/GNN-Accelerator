@@ -1,7 +1,7 @@
 # MEGA vs SGCN: experiment plan (for review)
 
-Status: **reviewed 2026-11-29; decisions D1–D5 taken (§5), in progress.** The results go in
-`04-mega-vs-sgcn.md` and the tooling in `sgcnsim/` / `megasim/` as noted per experiment.
+Status: **reviewed 2026-11-29; decisions D1–D5 taken (§5); done 2026-11-30** — results in
+`04-mega-vs-sgcn.md` (one experiment added: SGCN combination-width sensitivity, §3 there).
 
 Two groups:
 - **Part 1 (C1–C7)** compares MEGA and SGCN in general: performance, memory, energy, area,

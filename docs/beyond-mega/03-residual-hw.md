@@ -326,7 +326,9 @@ buildable; it isolates the hardware cost).
   - **Snake-order sweeps:** alternating subgraph order between sweeps would let the last
     ≤ 32 KB of X̄⁽ˡ⁾ stay in the staging half across the sweep boundary. That saves ≤ 64 KB
     per residual layer, about 1% of energy on the small graphs. Not worth the control yet.
-  - **R4:** MEGA + R3 vs SGCN with residual (`sgcnsim --residual`) on the same 4-layer models.
+  - **R4 (done 2026-11-30, `04-mega-vs-sgcn.md`):** MEGA + R3 vs SGCN with residual on the same
+    4- and 8-layer GCNs. SGCN's skip path is free (S hits its cache), MEGA's costs DRAM energy,
+    so MEGA's DRAM lead narrows from 12.7× (2L) to 7.5× (4L res); MEGA still wins everywhere.
 - **Not seed-averaged:** hardware numbers are from seed 0's model; accuracies are 3-seed
   means.
 
