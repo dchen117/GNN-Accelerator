@@ -50,7 +50,8 @@ Geomeans over the datasets of each set (seed 0, Tab.V SGCN):
 | Residual set, 2 layers (4) | 5.12× | 12.74× | 13.02× |
 | Residual set, 4 layers plain (4) | 23.93× | 8.69× | 12.29× |
 | Residual set, 4 layers residual (4) | 19.73× | 7.52× | 10.51× |
-| Depth set, 8 layers plain / residual | {{DEPTH_GEO}} | | |
+| Depth set, 8 layers plain (3) | 38.99× | 6.85× | 11.68× |
+| Depth set, 8 layers residual (4) | 29.10× | 4.55× | 8.49× |
 
 Per workload (accuracy next to cost):
 
@@ -125,7 +126,11 @@ pre-form residual models, per hidden layer (non-zero density; MEGA quantized / S
 | Questions | MEGA .26 / .27 / .39 · SGCN .49 / .37 / .58 | MEGA .34 / .39 / .50 · SGCN .51 / .41 / .51 |
 | Roman-Empire | MEGA .25 / .25 / .51 · SGCN .49 / .35 / .48 | MEGA .37 / .33 / .37 · SGCN .50 / .33 / .36 |
 
-8 layers ({{DEPTH_DENSITY}}).
+At 8 layers (`04-mega-vs-sgcn-tables.md`) the residual models' MEGA density rises steadily with
+depth (Minesweeper .24 → .45 from layer 1 to 7, Tolokers .26 → .53, Questions .24 → .39,
+Roman-Empire .23 → .35 from layer 2), while their FP32 features are often *sparser* than the plain model's
+in the middle layers (Roman-Empire .10–.20 against .20–.42; Minesweeper .26–.30 against
+.29–.55). SGCN's sparsity argument therefore shows up only at 8 layers, and only in FP32.
 
 - **No consistent sparsity gain.** With the residual, MEGA's quantized features get *denser*
   in 10 of the 12 layer pairs (up to +0.25 on Minesweeper layer 3; sparser only in Minesweeper
@@ -186,7 +191,36 @@ topology, weights, everything written):
 
 ## 9. Depth (R4)
 
-{{DEPTH}}
+| | 2L | 4L res | 8L res | 8L plain |
+|---|---|---|---|---|
+| MEGA ÷ SGCN speedup (geomean) | 5.12× | 19.73× | 29.10× | 38.99× (3) |
+| MEGA ÷ SGCN DRAM reduction | 12.74× | 7.52× | 4.55× | 6.85× (3) |
+| MEGA ÷ SGCN energy saving | 13.02× | 10.51× | 8.49× | 11.68× (3) |
+
+Skip-path cost at 4 → 8 layers (MEGA ΔDRAM / Δenergy against the skip-free model; time ≈ 0 at
+both depths, −0.04 to +0.02% at 8 layers; SGCN ≤ 0.3% / ≤ 0.3%):
+
+| | 4L res | 8L res |
+|---|---|---|
+| Minesweeper | +23.7% / +13.5% | +29.6% / +17.1% |
+| Tolokers | +2.5% / +1.8% | +3.5% / +2.5% |
+| Questions | +7.3% / +5.3% | +8.9% / +7.0% |
+| Roman-Empire | +26.1% / +12.2% | +35.0% / +18.0% |
+
+Accuracy at 8 layers (MEGA QAT / SGCN FP32): Minesweeper 76.17 / 75.90 (res) vs 65.60 / 65.75
+(plain); Tolokers 70.52 / 71.54 vs 62.84 / 62.67; Questions 62.10 / 61.56 (res); Roman-Empire
+46.72 / 46.32 vs 20.47 / 19.67. Every 8-layer model is below its 4-layer residual counterpart
+(`02-residual.md`, "At 8 layers").
+
+- **The skip path's share grows with depth on MEGA** (one round trip per residual layer, 2 at
+  4 layers, 6 at 8 layers): up to +35% DRAM and +18% energy at 8 layers. Time stays hidden.
+- **MEGA's DRAM lead narrows with depth** (12.7× → 7.5× → 4.6× from 2 to 4 to 8 layers, residual)
+  for the reasons in §2: SGCN's fixed FP32-input cost is amortized over more layers, and MEGA
+  adds a round trip per residual layer. Its energy lead narrows less (13.0× → 10.5× → 8.5×),
+  because SGCN's energy also grows with its (combination-bound) run time through leakage.
+- **Per layer**, MEGA's cost stays flat or falls with depth (e.g. Roman-Empire 1,018 → 693 µs
+  per layer from 2 to 8 layers, residual), while SGCN's grows (8.5 → 19.5 ms per layer, its
+  16 MACs combining every hidden layer).
 
 ## 10. Accuracy against cost (C7)
 
