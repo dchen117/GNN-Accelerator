@@ -231,6 +231,19 @@ def fixed_point(run, hw, iters: int = 6, tol: float = 1e-3, workdir: str | None 
 def simulate_ramulator(prog, ptr, func, hw: timing.HW = timing.HW(), iters: int = 6,
                        tol: float = 1e-3, workdir: str | None = None,
                        verbose: bool = False) -> timing.TimingReport:
-    """MEGA's timing model with Ramulator's HBM timing (fixed point, see module doc)."""
-    return fixed_point(lambda d: timing.simulate(prog, ptr, func, hw, dram=d), hw, iters, tol,
-                       workdir, verbose)
+    """MEGA's timing model with Ramulator's HBM timing (fixed point, see module doc).
+
+    MEGA converges undamped at 256 GB/s (every run so far). At low bandwidth (the 64 GB/s point
+    of the 04-mega-vs-sgcn sweep, Questions) its DRAM gets busy enough to oscillate like SGCN's
+    (e.g. 6.7 M <-> 15.1 M cycles). Then, and only then, the fixed point is rerun damped
+    (relax 0.5, up to 3 x iters iterations), as sgcnsim's G-06 discussion recommends; the
+    report records both attempts (`ramulator.undamped_history`, `ramulator.relax`)."""
+    run = lambda d: timing.simulate(prog, ptr, func, hw, dram=d)
+    rep = fixed_point(run, hw, iters, tol, workdir, verbose)
+    ram = rep.info["ramulator"]
+    h = ram["cycles_history"]
+    if not ram["converged"] and max(h[-3:]) > 1.02 * min(h[-3:]):
+        undamped = h
+        rep = fixed_point(run, hw, 3 * iters, tol, workdir, verbose, relax=0.5)
+        rep.info["ramulator"].update(undamped_history=undamped, relax=0.5)
+    return rep
