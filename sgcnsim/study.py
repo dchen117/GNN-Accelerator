@@ -94,15 +94,27 @@ def mega_free(run_dir: str, seed: int, hw: mt.HW) -> dict:
     return out
 
 
-def run_workload(w: dict, seed: int, mega_hw: mt.HW, sgcn_hw: st.HW, skip_free: bool) -> dict:
+def run_workload(w: dict, seed: int, mega_hw: mt.HW, sgcn_hw: st.HW, skip_free: bool,
+                 mega_from: dict | None = None) -> dict:
+    """mega_from: {(run, seed): record} of an earlier study at the same MEGA configuration;
+    its MEGA results are reused (SGCN-only sensitivity runs such as --sgcn-comb-macs)."""
     rec = dict(w, seed=seed, bw_GBps=mega_hw.dram_bytes_per_cycle * mega_hw.clock_ghz,
                sgcn_comb_macs=sgcn_hw.comb_macs)
     t0 = time.time()
-    rec["mega"] = mega_sim.simulate_run(w["run"], seed, hw=mega_hw)
     has_res = w["form"] != "plain"
+    old = (mega_from or {}).get((w["run"], seed))
+    if old is not None:
+        assert old["bw_GBps"] == rec["bw_GBps"], "reused MEGA results must be at the same bandwidth"
+        rec["mega"] = old["mega"]
+        if "mega_free" in old:
+            rec["mega_free"] = old["mega_free"]
+        rec["mega_reused_from"] = True
+    else:
+        rec["mega"] = mega_sim.simulate_run(w["run"], seed, hw=mega_hw)
+        if has_res and not skip_free:
+            rec["mega_free"] = mega_free(w["run"], seed, mega_hw)
     rec["sgcn"] = sgcn_sim.simulate_run(w["run"], seed, hw=sgcn_hw, residual=has_res)
     if has_res and not skip_free:
-        rec["mega_free"] = mega_free(w["run"], seed, mega_hw)
         rec["sgcn_free"] = sgcn_sim.simulate_run(w["run"], seed, hw=sgcn_hw, residual=False)
     rec["wall_s"] = round(time.time() - t0, 1)
     return rec
@@ -116,14 +128,17 @@ def main(argv=None):
     p.add_argument("--no-free", action="store_true", help="skip the skip-free reference runs")
     p.add_argument("--bw", type=float, default=256.0, help="DRAM GB/s for both designs")
     p.add_argument("--sgcn-comb-macs", type=int, default=16, help="SGCN combination MACs (Tab.V: 16)")
+    p.add_argument("--mega-from", default=None, help="reuse MEGA results of this study JSON")
     p.add_argument("--json", required=True)
     a = p.parse_args(argv)
+    mega_from = ({(r["run"], r["seed"]): r for r in json.load(open(a.mega_from))}
+                 if a.mega_from else None)
     mega_hw = mt.HW(dram_bytes_per_cycle=a.bw)
     sgcn_hw = st.HW(dram_bytes_per_cycle=a.bw, comb_macs=a.sgcn_comb_macs)
     out = []
     for seed in a.seeds:
         for w in workloads(a.set, a.only):
-            r = run_workload(w, seed, mega_hw, sgcn_hw, a.no_free)
+            r = run_workload(w, seed, mega_hw, sgcn_hw, a.no_free, mega_from)
             out.append(r)
             m, s = r["mega"], r["sgcn"]
             # megasim's dram_MB is MiB, sgcnsim's MB (compare.dram_bytes): print MB for both

@@ -79,7 +79,8 @@ def t_headline(recs):
     for r in recs:
         m, s = r["mega"], r["sgcn"]
         sp, dr, en = ratios(r)
-        grp[(r["set"], r["L"], r["form"])].append((sp, dr, en))
+        if r.get("seed", 0) == 0 and r.get("sgcn_comb_macs", 16) == 16:   # geomeans: main runs only
+            grp[(r["set"], r["L"], r["form"])].append((sp, dr, en))
         bits = f", {r['bits_nz']:.2f}" if r.get("bits_nz") else ""
         rows.append(f"| {label(r)} | {r['qat']:.2f}{bits} | {r['fp32']:.2f} | {m['time_us']:,.1f} | "
                     f"{s['time_us']:,.1f} | {sp:.2f}× | {mb(m):.2f} | {mb(s):.2f} | {dr:.2f}× | "
@@ -203,11 +204,31 @@ def t_bw(recs):
     return "\n".join(rows)
 
 
+def t_acc_cost(levels, recs):
+    """C7: MEGA at every trained bit level vs SGCN's FP32 point of the same configuration."""
+    sg = {(r["dataset"], r["L"], r["form"]): r for r in recs
+          if r.get("seed", 0) == 0 and r.get("sgcn_comb_macs", 16) == 16}
+    rows = ["| configuration | SGCN (FP32): acc / µs / µJ | MEGA bits/nz | MEGA QAT acc (Δ vs FP32) | MEGA µs | "
+            "MEGA µJ | speedup | energy sav. |", "|" + "---|" * 8]
+    for lv in levels:
+        k = (lv["dataset"], lv["L"], lv["form"])
+        if k not in sg:
+            continue
+        s = sg[k]["sgcn"]
+        name = f"{k[0]} {k[1]}L {'res' if k[2] != 'plain' else 'plain'}"
+        rows.append(f"| {name} | {sg[k]['fp32']:.2f} / {s['time_us']:,.0f} / {s['energy']['total_uJ']:,.0f} | "
+                    f"{lv['bits_nz']:.2f} | {lv['qat']:.2f} ({lv['qat'] - lv['fp32']:+.2f}) | {lv['time_us']:,.1f} | "
+                    f"{lv['energy_uJ']:,.1f} | {s['cycles'] / lv['cycles']:.2f}× | "
+                    f"{s['energy']['total_uJ'] / lv['energy_uJ']:.2f}× |")
+    return "\n".join(rows)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("study", nargs="+")
     p.add_argument("--layers", nargs="*", default=[])
     p.add_argument("--bw", nargs="*", default=[])
+    p.add_argument("--acc-cost", default=None)
     a = p.parse_args(argv)
     recs = [r for f in a.study for r in json.load(open(f))]
     print("## Headline (C1, C2, R3)\n\n" + t_headline(recs))
@@ -217,6 +238,8 @@ def main(argv=None):
     print("\n## Area and efficiency (C5)\n\n" + t_area(recs))
     if a.layers:
         print("\n## Hidden features per layer (R2)\n\n" + t_layers([r for f in a.layers for r in json.load(open(f))]))
+    if a.acc_cost:
+        print("\n## Accuracy against cost (C7)\n\n" + t_acc_cost(json.load(open(a.acc_cost)), recs))
     if a.bw:
         print("\n## Bandwidth (C6, R6)\n\n" + t_bw([r for f in a.bw for r in json.load(open(f))]))
 
