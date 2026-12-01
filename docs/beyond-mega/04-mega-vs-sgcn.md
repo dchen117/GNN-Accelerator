@@ -293,6 +293,33 @@ Accuracy at 8 layers (MEGA QAT / SGCN FP32): Minesweeper 76.17 / 75.90 (res) vs 
   per layer from 2 to 8 layers, residual), while SGCN's grows (8.5 → 19.5 ms per layer, its
   16 MACs combining every hidden layer).
 
+**Where the lead goes as depth grows (asymptote).** Each design's cost is a fixed part
+(SGCN: layer 0 in FP32 and its dense T, written and read once; MEGA: X⁽⁰⁾ and the output layer)
+plus a per-hidden-layer part, so the ratio is R(L) = (F_S + L·s) / (F_M + L·m). It falls toward
+s / m, the ratio of the marginal per-layer costs, and does not go below it. The 4 → 8-layer
+marginal (ΔSGCN ÷ ΔMEGA between the 4L and 8L residual runs, seed 0, from bytes) estimates that
+floor:
+
+| | DRAM: 2L / 4L res / 8L res | DRAM marginal (skip free) | Energy: 2L / 4L res / 8L res | Energy marginal (skip free) |
+|---|---|---|---|---|
+| Minesweeper | 9.2 / 5.3 / 3.0× | 1.4× (1.9×) | 7.5 / 8.6 / 8.2× | 7.9× (9.4×) |
+| Tolokers | 22.9 / 14.4 / 8.9× | 4.3× (4.4×) | 18.7 / 12.0 / 7.8× | 4.3× (4.4×) |
+| Questions | 9.4 / 6.1 / 3.8× | 1.8× (2.0×) | 11.9 / 9.4 / 7.3× | 5.3× (5.7×) |
+| Roman-Empire | 13.3 / 6.9 / 4.2× | 1.6× (2.3×) | 17.3 / 12.6 / 11.2× | 9.5× (12.0×) |
+| Geomean | 12.7 / 7.5 / 4.6× | **2.0×** (2.5×) | 13.0 / 10.5 / 8.5× | **6.4×** (7.3×) |
+
+- The DRAM lead keeps shrinking with depth but tends to about 2× (1.4–4.3×), not to 1×: per
+  hidden layer, MEGA still moves less than SGCN. 8 layers is already roughly half-way from the
+  2-layer ratio to that floor.
+- The skip round trip lowers the floor from 2.5× to 2.0× (DRAM) and 7.3× to 6.4× (energy). The
+  rest of the narrowing is SGCN's fixed FP32 cost being amortized, which no MEGA change affects.
+- Energy tends to a much higher floor (6.4×) because SGCN's per-layer energy includes cache
+  leakage over its combination-bound run time (16 MACs). Against a wider SGCN (§3) the energy
+  floor would be lower.
+- Caveats: the 4L and 8L checkpoints are different models (their own bits and densities), so
+  the marginal is an estimate from two points, not a fit; and the asymptote assumes later layers
+  cost what layers 5–8 do.
+
 ## 10. Accuracy against cost (C7)
 
 MEGA at every bit level we trained, against SGCN's FP32 point of the same configuration
