@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="694.199772pt" height="244.708043pt" viewBox="0 0 694.199772 244.708043" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-01T19:41:01.430111</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 244.708043 
+L 694.199772 244.708043 
+L 694.199772 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 86.870469 181.02575 
+L 644.870469 181.02575 
+L 644.870469 25.79375 
+L 86.870469 25.79375 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <path d="M 86.870469 181.02575 
+L 86.870469 25.79375 
+" clip-path="url(#pe2aa5d78b3)" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_2">
+      <defs>
+       <path id="m336e48b726" d="M 0 0 
+L 0 3.5 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m336e48b726" x="86.870469" y="181.02575" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: middle; fill: #666666" x="86.870469" y="198.682" transform="rotate(-0 86.870469 198.682)">0.0</text>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_3">
+      <path d="M 194.178161 181.02575 
+L 194.178161 25.79375 
+" clip-path="url(#pe2aa5d78b3)" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m336e48b726" x="194.178161" y="181.02575" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: middle; fill: #666666" x="194.178161" y="198.682" transform="rotate(-0 194.178161 198.682)">0.5</text>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <path d="M 301.485853 181.02575 
+L 301.485853 25.79375 
+" clip-path="url(#pe2aa5d78b3)" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m336e48b726" x="301.485853" y="181.02575" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: middle; fill: #666666" x="301.485853" y="198.682" transform="rotate(-0 301.485853 198.682)">1.0</text>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_7">
+      <path d="M 408.793546 181.02575 
+L 408.793546 25.79375 
+" clip-path="url(#pe2aa5d78b3)" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m336e48b726" x="408.793546" y="181.02575" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: middle; fill: #666666" x="408.793546" y="198.682" transform="rotate(-0 408.793546 198.682)">1.5</text>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <path d="M 516.101238 181.02575 
+L 516.101238 25.79375 
+" clip-path="url(#pe2aa5d78b3)" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m336e48b726" x="516.101238" y="181.02575" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: middle; fill: #666666" x="516.101238" y="198.682" transform="rotate(-0 516.101238 198.682)">2.0</text>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_11">
+      <path d="M 623.40893 181.02575 
+L 623.40893 25.79375 
+" clip-path="url(#pe2aa5d78b3)" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linecap: square"/>
+     </g>
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m336e48b726" x="623.40893" y="181.02575" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: middle; fill: #666666" x="623.40893" y="198.682" transform="rotate(-0 623.40893 198.682)">2.5</text>
+     </g>
+    </g>
+    <g id="text_7">
+     <text style="font-size: 11px; font-family: 'Inter'; text-anchor: middle; fill: #666666" x="365.870469" y="215.99157" transform="rotate(-0 365.870469 215.99157)">area (mm², 28 nm)</text>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_13">
+      <defs>
+       <path id="m64124dbe43" d="M 0 0 
+L -3.5 0 
+" style="stroke: #666666; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m64124dbe43" x="86.870469" y="148.932331" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: end; fill: #666666" x="79.870469" y="154.260456" transform="rotate(-0 79.870469 154.260456)">SGCN (Tab.V)</text>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m64124dbe43" x="86.870469" y="57.887169" style="fill: #666666; stroke: #666666; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <text style="font-size: 11px; font-family: 'Inter'; text-anchor: end; fill: #666666" x="79.870469" y="63.215294" transform="rotate(-0 79.870469 63.215294)">MEGA + R3</text>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 86.870469 82.924589 
+L 446.351238 82.924589 
+L 446.351238 32.84975 
+L 86.870469 32.84975 
+z
+" clip-path="url(#pe2aa5d78b3)" style="fill: #9c9c9c; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 446.351238 82.924589 
+L 489.0597 82.924589 
+L 489.0597 32.84975 
+L 446.351238 32.84975 
+z
+" clip-path="url(#pe2aa5d78b3)" style="fill: #257de0; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 489.0597 82.924589 
+L 490.347392 82.924589 
+L 490.347392 32.84975 
+L 489.0597 32.84975 
+z
+" clip-path="url(#pe2aa5d78b3)" style="fill: #00b894; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 490.347392 82.924589 
+L 498.932007 82.924589 
+L 498.932007 32.84975 
+L 490.347392 32.84975 
+z
+" clip-path="url(#pe2aa5d78b3)" style="fill: #f47230; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 86.870469 173.96975 
+L 396.775084 173.96975 
+L 396.775084 123.894911 
+L 86.870469 123.894911 
+z
+" clip-path="url(#pe2aa5d78b3)" style="fill: #9c9c9c; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_8">
+    <path d="M 396.775084 173.96975 
+L 516.101238 173.96975 
+L 516.101238 123.894911 
+L 396.775084 123.894911 
+z
+" clip-path="url(#pe2aa5d78b3)" style="fill: #257de0; stroke: #ffffff; stroke-width: 2; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 86.870469 181.02575 
+L 86.870469 25.79375 
+" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 86.870469 181.02575 
+L 644.870469 181.02575 
+" style="fill: none; stroke: #e6e6e6; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #191919" transform="translate(212.151713 55.716271)">on-chip SRAM (6 buffers)</text>
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #191919" transform="translate(246.886088 66.605919)">1.68 mm²</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #ffffff" transform="translate(461.482109 55.716271)">PU</text>
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #ffffff" transform="translate(446.962578 66.605919)">0.20 mm²</text>
+   </g>
+   <g id="text_12">
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: start; fill: #191919" x="505.370469" y="61.524865" transform="rotate(-0 505.370469 61.524865)">1.92 mm²</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #191919" transform="translate(210.727776 146.761432)">cache (CACTI)</text>
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #191919" transform="translate(221.745042 157.651081)">1.44 mm²</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #ffffff" transform="translate(425.494333 146.761432)">compute (est.)</text>
+    <text style="font-size: 9px; font-family: 'Inter'; fill: #ffffff" transform="translate(435.816208 157.651081)">0.56 mm²</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 10px; font-family: 'Inter'; text-anchor: start; fill: #191919" x="522.5397" y="152.570026" transform="rotate(-0 522.5397 152.570026)">2.00 mm²</text>
+   </g>
+   <g id="patch_11">
+    <path d="M 569.469157 21.347776 
+Q 535.192941 25.830904 500.916726 30.314031 
+" style="fill: none; stroke: #666666; stroke-width: 0.8; stroke-linecap: round"/>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 9px; font-family: 'Inter'; text-anchor: start; fill: #666666" x="569.755084" y="16.916847" transform="rotate(-0 569.755084 16.916847)">expander 0.006 + R3 0.040</text>
+   </g>
+   <g id="text_17">
+    <text style="font-weight: 600; font-size: 13px; font-family: 'Inter'; text-anchor: start; fill: #191919" x="86.870469" y="19.79375" transform="rotate(-0 86.870469 19.79375)">Similar silicon: the residual path adds 0.040 mm² to MEGA</text>
+   </g>
+  </g>
+  <g id="text_18">
+   <text style="font-size: 8.5px; font-family: 'Inter'; text-anchor: start; fill: #666666" x="90.470469" y="235.45775" transform="rotate(-0 90.470469 235.45775)">SGCN compute = 80 × 32-bit MACs + engine control, gate-count estimate; MEGA PU = Tab.IV.</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="pe2aa5d78b3">
+   <rect x="86.870469" y="25.79375" width="558" height="155.232"/>
+  </clipPath>
+ </defs>
+</svg>
