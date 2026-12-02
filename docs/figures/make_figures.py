@@ -175,6 +175,9 @@ def fig_arch_timeline():
         ax.broken_barh([(f_s + fetch, e_s + enc - f_s - fetch)], (y[lanes[3]] - 0.3, 0.6),
                        color=col, ec=SURFACE, lw=1.0, alpha=0.35)
         ax.broken_barh([(f_s, fetch)], (y[lanes[3]] - 0.3, 0.6), color=ORANGE, ec=ORANGE, lw=1.0)
+        # light bar = the slot holds subgraph k's residual X̄ (from fetch landing until k's Encoder ends)
+        ax.text((f_s + fetch + e_s + enc) / 2, y[lanes[3]], f"residual {k}", ha="center",
+                va="center", fontsize=9, color=INK)
         ax.text(e_s + comb / 2, y[lanes[2]], f"subgraph {k}", ha="center", va="center", fontsize=9,
                 color=INK)
         # the Aggregation Buffer half the AUs fill (ping-pong): k and k+2 share a half
@@ -196,12 +199,13 @@ def fig_arch_timeline():
     ax.grid(axis="x", color=GRID)
     ax.grid(axis="y", visible=False)
     ax.set_ylim(-1.0, len(lanes) - 0.4)
-    fig.text(0.01, -0.22, "Encoder and combination are fused node by node: each node is combined as soon as it is encoded "
+    fig.text(0.01, -0.27, "Encoder and combination are fused node by node: each node is combined as soon as it is encoded "
              "(4 vs ≈ 25 cycles per node), so the Encoder finishes long before combination.\nThe Aggregation Buffer is "
              "ping-pong (halves A / B): subgraph k+2 can aggregate once k's Encoder has drained its half; k+1's partial "
              "sums wait untouched in the other half.\n"
              f"Window k (subgraph k's fetch): from the previous subgraph's Encoder end (slot free) to this subgraph's Encoder start "
-             f"(dotted); the fetch itself (orange) takes ≈ {fetch} cycles.", fontsize=9, color=INK2)
+             f"(dotted); the fetch itself (orange) takes ≈ {fetch} cycles;\n"
+             "the light bar \"residual k\" is subgraph k's residual sitting in the slot until its Encoder has used it.", fontsize=9, color=INK2)
     ax.set_title("Single-slot residual staging never stalls the Encoder", loc="left")
     save(fig, "arch_single_slot_timeline")
 
