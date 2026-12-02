@@ -267,8 +267,8 @@ def fig_headline():
     ax.set_title("MEGA beats SGCN everywhere; the deep-model speedup depends on SGCN's combination width",
                  loc="left")
     fig.text(0.01, -0.15, "Datasets: paper group = Cora, CiteSeer, PubMed, NELL; every other group = Minesweeper, Tolokers, Questions, "
-             "Roman-Empire.\nThe three 4L + res groups run the same four trained models; only SGCN's combination width "
-             "(and area) changes. MEGA + residual units: 1.9 mm².",
+             "Roman-Empire.\nThe three 4L + res groups use the same 4-layer residual GCN for each dataset; only SGCN's "
+             "number of combination MACs (and its area) differs. MEGA + residual units: 1.9 mm².",
              fontsize=9, color=INK2)
     save(fig, "eval_mega_vs_sgcn")
 
