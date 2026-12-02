@@ -200,7 +200,7 @@ def fig_residual_accuracy():
     groups, vals = [], [[], [], []]
     for m in ("gcn", "sage"):
         for d in DS:
-            groups.append(f"{NICE[d]} ({METRIC[d]})\n{'GCN' if m == 'gcn' else 'GraphSage'}")
+            groups.append(f"{NICE[d]}\n{'GCN' if m == 'gcn' else 'GraphSage'}")
             for i, k in enumerate([(2, "plain"), (4, "plain"), (4, "pre")]):
                 vals[i].append(acc[(m, d) + k])
     fig, ax = plt.subplots(figsize=(12, 4.4))
@@ -208,6 +208,8 @@ def fig_residual_accuracy():
     ax.set_ylabel("test score (%), quantized at min bits")
     ax.set_ylim(25, 92)
     ax.legend(loc="upper right", ncol=3)
+    fig.text(0.01, -0.06, "Test score: ROC-AUC (%) on Minesweeper, Tolokers and Questions (binary, class-imbalanced; 50% = chance), "
+             "accuracy (%) on Roman-Empire (18 classes), the metrics of Platonov et al.", fontsize=9, color=INK2)
     ax.set_title("Depth only helps with the residual: 4L+res is the most accurate model on 7 of 8", loc="left")
     save(fig, "eval_residual_accuracy")
 
@@ -264,8 +266,9 @@ def fig_headline():
     ax.legend(loc="upper left", ncol=3)
     ax.set_title("MEGA beats SGCN everywhere; the deep-model speedup depends on SGCN's combination width",
                  loc="left")
-    fig.text(0.01, -0.12, "Paper datasets: Cora, CiteSeer, PubMed, NELL. All other groups: Minesweeper, Tolokers, "
-             "Questions, Roman-Empire (same models in every group). MEGA + residual units: 1.9 mm².",
+    fig.text(0.01, -0.15, "Datasets: paper group = Cora, CiteSeer, PubMed, NELL; every other group = Minesweeper, Tolokers, Questions, "
+             "Roman-Empire.\nThe three 4L + res groups run the same four trained models; only SGCN's combination width "
+             "(and area) changes. MEGA + residual units: 1.9 mm².",
              fontsize=9, color=INK2)
     save(fig, "eval_mega_vs_sgcn")
 
@@ -384,9 +387,11 @@ def fig_acc_cost():
         ax.set_xscale("log")
         plain_log(ax, "x", [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100])
         ax.set_title(NICE[d], loc="left", fontsize=11.5)
-        ax.set_ylabel(f"{METRIC[d]} (%)", fontsize=9.5)
         ax.set_xlabel("energy per inference (mJ, log)")
         ax.grid(axis="x", color=GRID)
+    axs[0].set_ylabel("test score (%)")
+    fig.text(0.01, -0.22, "Test score: ROC-AUC (%) on Minesweeper, Tolokers and Questions (binary, class-imbalanced; 50% = chance), "
+             "accuracy (%) on Roman-Empire (18 classes), the metrics of Platonov et al.", fontsize=9, color=INK2)
     fig.text(0.01, -0.16, "Labels: the lowest and highest bit level on each MEGA line, as average bits per non-zero "
              "feature value (2.0–4.5 b across all points); the points between are intermediate levels. SGCN: 32 b.", fontsize=9, color=INK2)
     h, l = axs[0].get_legend_handles_labels()
