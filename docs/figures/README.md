@@ -21,14 +21,20 @@ per-degree quantization step, so there is only one rounding. Cost: +0.040 mm² (
 One sweep on Minesweeper, three subgraphs, measured per-subgraph cycle counts. The Encoder needs
 4–8 cycles per node, combination 25–70, so each subgraph's Encoder finishes long before its
 combination does. Subgraph k+1's residual fetch (orange, ≈ 128 cycles) only has to land between
-the end of k's Encoder and the end of k's combination (≈ 5,200 cycles). The whole idle 32 KB half
+the end of k's Encoder and the end of k's combination (≈ 5,200 cycles). Bar lengths are per-subgraph medians from megasim for this sweep. Aggregation
+(≈ 1,200 cycles) is the AUs' outer-product rate, 2 edges per cycle at 128 features (Q-25), over the
+subgraph's ≈ 2,300 edges. Aggregation of k+1 can start once k's has finished, but k+2 must wait
+for k's Encoder to drain its Aggregation Buffer half (ping-pong), so the AUs are idle most of the
+time: combination is the bottleneck. The whole idle 32 KB half
 is therefore used as a single slot: no double buffering, no stall (single vs double slot ≤ 0.08%
 time).
 
 ## Evaluation: the residual hardware
 
 ### 1. `eval_residual_accuracy.png` — why residuals are worth building
-Accuracy of the QAT models at their minimum-bits points. Going from 2 to 4 layers without a
+Test score of the QAT models at their minimum-bits points: ROC-AUC on Minesweeper, Tolokers and
+Questions (binary and class-imbalanced; Platonov et al. report ROC-AUC for them, 50% = chance),
+accuracy on Roman-Empire (18 classes). The group labels say which. Going from 2 to 4 layers without a
 residual loses accuracy on every pair (Roman-Empire collapses, 47 → 34); with the residual the
 4-layer model is the most accurate on 7 of 8 pairs (up to +6 points). The exception is Questions
 GraphSage, where 2 layers is best.
@@ -38,7 +44,11 @@ Energy over the same model with a free skip path. The proposed design costs +1.8
 (all DRAM traffic for the round trip) and no time (−0.14 to +0.02%). A dedicated 64 or 256 KB
 residual buffer costs more energy on almost every pair (its access and leakage energy exceed the
 DRAM it saves) and 13–28% more area; letting the host CPU do the skip add costs 8–13× the
-proposed design's overhead even as a lower bound.
+proposed design's overhead even as a lower bound. The host bar counts only the extra DRAM traffic
+per residual layer at 7 pJ/bit: MEGA writes its 16-bit pre-activation aggregate (N·F·2 B) and
+X̄⁽ˡ⁾, the host reads both, adds and re-quantizes, writes X̄⁽ˡ⁺¹⁾, and MEGA reads it back. Host
+compute, the host link, a sync per layer and MEGA's lost Encoder→combination fusion are not
+charged (`megasim/residual_study.py`).
 
 ### 3. `eval_area.png` — silicon
 MEGA (Tab.IV, + index expander, + residual units) is 1.92 mm²; SGCN in MEGA's Tab.V configuration
@@ -53,7 +63,11 @@ Geomeans of MEGA's speedup, DRAM reduction and energy saving over SGCN. MEGA win
 4-layer residual models the speedup jumps to 19.7× against SGCN as MEGA's paper configured it
 (16 combination MACs), but only 7.3× / 4.1× against an SGCN with 64 / 256 combination MACs:
 the deep-model speedup is mostly SGCN's narrow combination engine. DRAM and energy savings
-(7.5×, 8.4–10.5×) hold regardless.
+(7.5×, 8.4–10.5×) hold regardless. Datasets: the paper group is Cora, CiteSeer, PubMed and NELL;
+every other group is Minesweeper, Tolokers, Questions and Roman-Empire with the same models.
+Fairness: at about equal area (MEGA 1.9 mm², SGCN 2.0 mm²) the 16-MAC SGCN is the iso-area
+comparison; the 64 / 256-MAC SGCNs get more silicon than MEGA (2.3 / 3.5 mm², area charged), so
+their speedups are conservative for MEGA.
 
 ### 5. `eval_sgcn_comb_width.png` — the fairness check on SGCN's configuration
 Per dataset, 4-layer residual models. MEGA's Tab.V gave SGCN 16 MACs, enough for 2-layer models
@@ -63,13 +77,20 @@ to 2.6–8.5×. This is the comparison to quote for deep models.
 
 ### 6. `eval_accuracy_energy.png` — the lead is not bought with accuracy
 Accuracy vs energy per inference (log). Each MEGA line is one model at every bit width we trained;
-the diamonds are SGCN running the FP32 model. Every MEGA point, including the most accurate
+the diamonds are SGCN running the FP32 model. Labels give each line's lowest and highest bit level
+(average bits per non-zero, 2.0–4.5 b overall). Every MEGA point, including the most accurate
 (within 0–2.2 points of FP32), uses 7–19× less energy than SGCN.
 
 ### 7. `eval_bandwidth.png` — sensitivity to DRAM bandwidth
 Inference time from 64 to 512 GB/s. MEGA is flat (≤ 0.8% change; ≤ 5.5% on Questions at 64 GB/s);
 SGCN slows down sharply where it is DRAM-bound (PubMed 2.7 → 6.7 ms), so MEGA's lead grows when
-bandwidth is scarce. Deep SGCN runs are combination-bound and flat.
+bandwidth is scarce. Why: SGCN's 2-layer runs gather rows of a dense FP32 intermediate T (PubMed:
+N × 128 × 4 B ≈ 10 MB, 26× the cache) in neighbour order, so the aggregation phase hits the cache
+only 10% of the time, and every miss is a random 64 B DRAM read; that phase runs at the DRAM's
+pace (60% of time stalled at 64 GB/s, 11% at 256). MEGA moves about 7× fewer bytes (low-bit,
+compressed), in long sequential streams per METIS subgraph, while its combination array is the
+bottleneck. It uses about 17 GB/s on average, which is under half of even 64 GB/s, so its DRAM
+never limits it. Deep SGCN runs are combination-bound and flat.
 
 ### 8. `eval_sparsity.png` — does the residual make features sparser?
 Non-zero density of each hidden layer, plain (dashed) vs residual (solid), as MEGA stores it
