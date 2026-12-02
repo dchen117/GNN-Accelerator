@@ -155,7 +155,7 @@ def fig_arch_timeline():
     fig, ax = plt.subplots(figsize=(11, 3.6))
     lanes = ["Aggregation (AUs) → Agg. Buf. half", "Encoder + skip add", "Combination (BSEs)", "Staging slot (Input Buf. half B)"]
     y = {n: len(lanes) - 1 - i for i, n in enumerate(lanes)}
-    a_e, enc_end, comb_end = [], [], []
+    a_e, enc_start, enc_end, comb_end = [], [], [], []
     for k in range(3):
         # megasim/timing.py: aggregation of k after aggregation of k-1 and after the Encoder has
         # drained k-2's Aggregation Buffer half; the residual fetch of k is issued with k's inputs
@@ -165,6 +165,7 @@ def fig_arch_timeline():
         a_e.append(a_s + agg)
         f_s = max(a_s - agg if k else 0, enc_end[-1] if k else 0)
         e_s = max(a_e[-1], comb_end[-1] if k else 0, f_s + fetch)
+        enc_start.append(e_s)
         enc_end.append(e_s + enc)
         comb_end.append(e_s + comb)
         col = [BLUE, AQUA, YELLOW][k]
@@ -179,22 +180,28 @@ def fig_arch_timeline():
         # the Aggregation Buffer half the AUs fill (ping-pong): k and k+2 share a half
         ax.text(a_s + agg / 2, y[lanes[0]], f"{k} → {'AB'[k % 2]}", ha="center", va="center", fontsize=9,
                 color=SURFACE)
-    # the window in which subgraph 1's fetch must land: after 0's Encoder, before 0's combination ends
-    lo, hi = enc_end[0], comb_end[0]
+    # the window in which subgraph k's fetch must land: after k-1's Encoder frees the slot, before
+    # k's own Encoder starts (which here coincides with the end of k-1's combination: the fused
+    # Encoder -> combination pipeline takes one subgraph at a time)
     yy = y[lanes[3]] - 0.48
-    ax.annotate("", (hi, yy), (lo, yy), arrowprops=dict(arrowstyle="<->", color=INK2, lw=1))
-    ax.text((lo + hi) / 2, yy - 0.06, f"window for subgraph 1's fetch: {hi - lo:,} cycles; the fetch "
-            f"(orange) takes ≈ {fetch}", ha="center", va="top", fontsize=9, color=INK2)
+    for k in (1, 2):
+        lo, hi = enc_end[k - 1], enc_start[k]
+        ax.annotate("", (hi, yy), (lo, yy), arrowprops=dict(arrowstyle="<->", color=INK2, lw=1))
+        ax.plot([hi, hi], [yy, y[lanes[1]] - 0.3], color=INK2, lw=0.8, ls=":")
+        ax.text((lo + hi) / 2, yy - 0.06, f"window {k}: {hi - lo:,} cycles", ha="center",
+                va="top", fontsize=9, color=INK2)
     ax.set_yticks([y[n] for n in lanes])
     ax.set_yticklabels(lanes)
     ax.set_xlabel("cycles (Minesweeper, 4-layer residual GCN, one sweep; measured per-subgraph medians)")
     ax.grid(axis="x", color=GRID)
     ax.grid(axis="y", visible=False)
     ax.set_ylim(-1.0, len(lanes) - 0.4)
-    fig.text(0.01, -0.17, "Encoder and combination are fused node by node: each node is combined as soon as it is encoded "
+    fig.text(0.01, -0.22, "Encoder and combination are fused node by node: each node is combined as soon as it is encoded "
              "(4 vs ≈ 25 cycles per node), so the Encoder finishes long before combination.\nThe Aggregation Buffer is "
              "ping-pong (halves A / B): subgraph k+2 can aggregate once k's Encoder has drained its half; k+1's partial "
-             "sums wait untouched in the other half.", fontsize=9, color=INK2)
+             "sums wait untouched in the other half.\n"
+             f"Window k (subgraph k's fetch): from the previous subgraph's Encoder end (slot free) to this subgraph's Encoder start "
+             f"(dotted); the fetch itself (orange) takes ≈ {fetch} cycles.", fontsize=9, color=INK2)
     ax.set_title("Single-slot residual staging never stalls the Encoder", loc="left")
     save(fig, "arch_single_slot_timeline")
 
