@@ -246,7 +246,7 @@ def fig_residual_overhead():
     ax.set_ylim(0, max(max(v) for v in vals) * 1.25)
     # time: −0.14…+0.02% against the free skip path, i.e. within the DRAM model's fixed-point
     # tolerance (±0.1% per run), so shown as ≈ 0
-    ax.set_title(f"Residual hardware cost: time ~ 0, energy +1.8–13.5%, "
+    ax.set_title(f"Residual hardware cost: time ≈ 0, energy +1.8–13.5%, "
                  f"area +2.1%; every alternative costs more", loc="left")
     save(fig, "eval_residual_overhead")
 
