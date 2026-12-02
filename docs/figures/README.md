@@ -64,7 +64,7 @@ Geomeans of MEGA's speedup, DRAM reduction and energy saving over SGCN. MEGA win
 (16 combination MACs), but only 7.3× / 4.1× against an SGCN with 64 / 256 combination MACs:
 the deep-model speedup is mostly SGCN's narrow combination engine. DRAM and energy savings
 (7.5×, 8.4–10.5×) hold regardless. Datasets: the paper group is Cora, CiteSeer, PubMed and NELL;
-every other group is Minesweeper, Tolokers, Questions and Roman-Empire. The three 4L + res groups use the same 4-layer residual GCN for each dataset; only SGCN's number of combination MACs (and its area) differs.
+every other group is Minesweeper, Tolokers, Questions and Roman-Empire. Each dataset has one GCN per depth (2L, 4L + res, 8L + res), run in full precision (FP32) on SGCN and quantized on MEGA. The three 4L + res groups share the same models; only SGCN's number of combination MACs (and its area) differs.
 Fairness: at about equal area (MEGA 1.9 mm², SGCN 2.0 mm²) the 16-MAC SGCN is the iso-area
 comparison; the 64 / 256-MAC SGCNs get more silicon than MEGA (2.3 / 3.5 mm², area charged), so
 their speedups are conservative for MEGA.
