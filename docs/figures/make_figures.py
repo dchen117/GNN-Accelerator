@@ -153,7 +153,7 @@ def fig_arch_timeline():
     """Single-slot staging: k+1's residual fetch hides in the tail of k's combination."""
     agg, enc, comb, fetch = 1203, 976, 6136, 128      # Minesweeper 4L res, sweep 2 (03 doc §2.2)
     fig, ax = plt.subplots(figsize=(11, 3.6))
-    lanes = ["Aggregation (AUs)", "Encoder + skip add", "Combination (BSEs)", "Staging slot (Input Buf. half B)"]
+    lanes = ["Aggregation (AUs) → Agg. Buf. half", "Encoder + skip add", "Combination (BSEs)", "Staging slot (Input Buf. half B)"]
     y = {n: len(lanes) - 1 - i for i, n in enumerate(lanes)}
     a_e, enc_end, comb_end = [], [], []
     for k in range(3):
@@ -176,7 +176,9 @@ def fig_arch_timeline():
         ax.broken_barh([(f_s, fetch)], (y[lanes[3]] - 0.3, 0.6), color=ORANGE, ec=ORANGE, lw=1.0)
         ax.text(e_s + comb / 2, y[lanes[2]], f"subgraph {k}", ha="center", va="center", fontsize=9,
                 color=INK)
-        ax.text(a_s + agg / 2, y[lanes[0]], f"{k}", ha="center", va="center", fontsize=9, color=SURFACE)
+        # the Aggregation Buffer half the AUs fill (ping-pong): k and k+2 share a half
+        ax.text(a_s + agg / 2, y[lanes[0]], f"{k} → {'AB'[k % 2]}", ha="center", va="center", fontsize=9,
+                color=SURFACE)
     # the window in which subgraph 1's fetch must land: after 0's Encoder, before 0's combination ends
     lo, hi = enc_end[0], comb_end[0]
     yy = y[lanes[3]] - 0.48
@@ -189,6 +191,10 @@ def fig_arch_timeline():
     ax.grid(axis="x", color=GRID)
     ax.grid(axis="y", visible=False)
     ax.set_ylim(-1.0, len(lanes) - 0.4)
+    fig.text(0.01, -0.17, "Encoder and combination are fused node by node: each node is combined as soon as it is encoded "
+             "(4 vs ≈ 25 cycles per node), so the Encoder finishes long before combination.\nThe Aggregation Buffer is "
+             "ping-pong (halves A / B): subgraph k+2 can aggregate once k's Encoder has drained its half; k+1's partial "
+             "sums wait untouched in the other half.", fontsize=9, color=INK2)
     ax.set_title("Single-slot residual staging never stalls the Encoder", loc="left")
     save(fig, "arch_single_slot_timeline")
 
