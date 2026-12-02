@@ -46,6 +46,8 @@ DS = ["minesweeper", "tolokers", "questions", "roman-empire"]
 NICE = {"minesweeper": "Minesweeper", "tolokers": "Tolokers", "questions": "Questions",
         "roman-empire": "Roman-Empire", "cora": "Cora", "citeseer": "CiteSeer", "pubmed": "PubMed",
         "nell": "NELL"}
+# Platonov et al.'s metric: ROC-AUC on the three binary (class-imbalanced) sets, accuracy otherwise
+METRIC = {"minesweeper": "ROC-AUC", "tolokers": "ROC-AUC", "questions": "ROC-AUC", "roman-empire": "accuracy"}
 
 
 def load(name):
@@ -198,12 +200,12 @@ def fig_residual_accuracy():
     groups, vals = [], [[], [], []]
     for m in ("gcn", "sage"):
         for d in DS:
-            groups.append(f"{NICE[d]}\n{'GCN' if m == 'gcn' else 'GraphSage'}")
+            groups.append(f"{NICE[d]} ({METRIC[d]})\n{'GCN' if m == 'gcn' else 'GraphSage'}")
             for i, k in enumerate([(2, "plain"), (4, "plain"), (4, "pre")]):
                 vals[i].append(acc[(m, d) + k])
     fig, ax = plt.subplots(figsize=(12, 4.4))
     bars(ax, groups, ["2 layers (MEGA)", "4 layers, plain", "4 layers + residual"], vals, [NEUTRAL, ORANGE, BLUE])
-    ax.set_ylabel("test accuracy / ROC-AUC (%), QAT at min bits")
+    ax.set_ylabel("test score (%), quantized at min bits")
     ax.set_ylim(25, 92)
     ax.legend(loc="upper right", ncol=3)
     ax.set_title("Depth only helps with the residual: 4L+res is the most accurate model on 7 of 8", loc="left")
@@ -242,10 +244,10 @@ def headline_rows():
     is_ = lambda L, f: (lambda r: r["L"] == L and r["form"] == f)
     return [("Paper datasets\n2L", g(paper, lambda r: True)),
             ("Heterophilic\n2L", g(res, is_(2, "plain"))),
-            ("4L + residual\nSGCN 16 MACs", g(res, is_(4, "pre"))),
-            ("4L + residual\nSGCN 64 MACs", g(c64, is_(4, "pre"))),
-            ("4L + residual\nSGCN 256 MACs", g(c256, is_(4, "pre"))),
-            ("8L + residual\nSGCN 16 MACs", g(depth, is_(8, "pre")))]
+            ("4L + res\nSGCN 16 MACs\n(2.0 mm²)", g(res, is_(4, "pre"))),
+            ("4L + res\nSGCN 64 MACs\n(2.3 mm²)", g(c64, is_(4, "pre"))),
+            ("4L + res\nSGCN 256 MACs\n(3.5 mm²)", g(c256, is_(4, "pre"))),
+            ("8L + res\nSGCN 16 MACs\n(2.0 mm²)", g(depth, is_(8, "pre")))]
 
 
 def fig_headline():
@@ -262,6 +264,9 @@ def fig_headline():
     ax.legend(loc="upper left", ncol=3)
     ax.set_title("MEGA beats SGCN everywhere; the deep-model speedup depends on SGCN's combination width",
                  loc="left")
+    fig.text(0.01, -0.12, "Paper datasets: Cora, CiteSeer, PubMed, NELL. All other groups: Minesweeper, Tolokers, "
+             "Questions, Roman-Empire (same models in every group). MEGA + residual units: 1.9 mm².",
+             fontsize=9, color=INK2)
     save(fig, "eval_mega_vs_sgcn")
 
 
@@ -359,18 +364,31 @@ def fig_acc_cost():
     fig, axs = plt.subplots(1, 4, figsize=(13, 3.9))
     for ax, d in zip(axs, DS):
         for (L, f), c, n in (((2, "plain"), NEUTRAL, "2L"), ((4, "pre"), BLUE, "4L + res")):
-            pts = sorted((x["energy_uJ"], x["qat"]) for x in lv if x["dataset"] == d and x["L"] == L and x["form"] == f)
+            pts = sorted((x["energy_uJ"], x["qat"], x["bits_nz"]) for x in lv
+                         if x["dataset"] == d and x["L"] == L and x["form"] == f)
             ax.plot([p[0] / 1e3 for p in pts], [p[1] for p in pts], color=c, lw=2, marker="o", ms=6,
-                    mec=SURFACE, mew=1.5, label=f"MEGA {n} (bit levels)")
+                    mec=SURFACE, mew=1.5, label=f"MEGA {n} (one point per bit level)")
+            # the line's bit range: label its lowest- and highest-bit points (average bits per
+            # non-zero; labelling every point overlaps where levels cost about the same energy)
+            lo, hi = min(pts, key=lambda q: q[2]), max(pts, key=lambda q: q[2])
+            same = abs(lo[1] - hi[1]) < 0.3 and max(lo[0], hi[0]) / min(lo[0], hi[0]) < 1.15
+            labels = [(hi[0], hi[1], f"{lo[2]:.1f}–{hi[2]:.1f} b")] if same else \
+                [(q[0], q[1], f"{q[2]:.1f} b") for q in (lo, hi)]      # coinciding ends: one label
+            for e, a, t in labels:
+                ax.annotate(t, (e / 1e3, a), xytext=(7, 0), textcoords="offset points",
+                            ha="left", va="center", fontsize=8.5, color=c if L == 4 else INK2,
+                            fontweight="semibold")
             s = next(r for r in res if r["dataset"] == d and r["L"] == L and r["form"] == f)
             ax.plot([s["sgcn"]["energy"]["total_uJ"] / 1e3], [s["fp32"]], marker="D", ms=8, color=ORANGE if L == 4 else YELLOW,
                     mec=SURFACE, mew=1.5, ls="none", label=f"SGCN {n} (FP32)")
         ax.set_xscale("log")
         plain_log(ax, "x", [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100])
         ax.set_title(NICE[d], loc="left", fontsize=11.5)
+        ax.set_ylabel(f"{METRIC[d]} (%)", fontsize=9.5)
         ax.set_xlabel("energy per inference (mJ, log)")
         ax.grid(axis="x", color=GRID)
-    axs[0].set_ylabel("accuracy / ROC-AUC (%)")
+    fig.text(0.01, -0.16, "Labels: the lowest and highest bit level on each MEGA line, as average bits per non-zero "
+             "feature value (2.0–4.5 b across all points); the points between are intermediate levels. SGCN: 32 b.", fontsize=9, color=INK2)
     h, l = axs[0].get_legend_handles_labels()
     fig.legend(h, l, loc="lower center", ncol=4, fontsize=9.5, bbox_to_anchor=(0.5, -0.1))
     fig.suptitle("Accuracy vs energy: MEGA's bit levels all sit far left of SGCN's FP32 point", x=0.01,
