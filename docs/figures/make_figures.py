@@ -280,7 +280,7 @@ def fig_skip_cost():
     for ax, f, title in ((axs[0], d_dram, "DRAM traffic"), (axs[1], d_en, "energy")):
         vals = [[f(pick(res, d), "mega") for d in DS], [f(pick(depth, d), "mega") for d in DS],
                 [f(pick(res, d), "sgcn") for d in DS], [f(pick(depth, d), "sgcn") for d in DS]]
-        bars(ax, [NICE[d] for d in DS], ["MEGA + R3, 4L", "MEGA + R3, 8L", "SGCN, 4L", "SGCN, 8L"], vals,
+        bars(ax, [NICE[d] for d in DS], ["MEGA, 4L", "MEGA, 8L", "SGCN, 4L", "SGCN, 8L"], vals,
              [BLUE, ORANGE, AQUA, YELLOW], fmt=lambda v: f"{v:.0f}%" if v >= 1 else "")
         ax.set_title(f"Δ {title} from the skip path", loc="left")
 
