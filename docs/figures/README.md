@@ -110,7 +110,8 @@ cache. MEGA never writes X̄⁽ˡ⁾ to DRAM in the baseline, so its skip path i
 MEGA ÷ SGCN DRAM reduction falls from 12.7× (2 layers) to 7.5× (4 + residual) to 4.5×
 (8 + residual); energy saving from 13.0× to 10.5× to 8.5×. Two causes: MEGA pays one round trip per
 residual layer, and SGCN's large fixed FP32-input cost is amortized over more layers. Improving
-the residual path's traffic (e.g. fewer bits for X̄ that is read three times) is the natural next
+the residual path's traffic (e.g. fewer bits for a residual layer's X̄⁽ˡ⁾, whose bit width is paid three times: in
+combination, and in the DRAM write and the DRAM read of the round trip) is the natural next
 step.
 
 ### (backup) per-workload tables
