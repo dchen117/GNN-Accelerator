@@ -320,7 +320,9 @@ buildable; it isolates the hardware cost).
     streaming it; the unpacker's area and power are an estimate, not a synthesis.
   - **Not modelled:** DRAM refresh and the host link.
 - **Next steps:**
-  - **Residual-aware memory penalty:** fewer bits on X̄ that is read three times. Today
+  - **Residual-aware memory penalty:** fewer bits on a residual layer's X̄⁽ˡ⁾, whose bit width
+    is paid three times: in the bit-serial combination, and in the DRAM write and the DRAM read
+    of the round trip (once each; a non-residual X̄ only pays the first). Today
     Eq.(4) weighs every layer input the same, but on residual layers X̄⁽ˡ⁾ also costs DRAM
     traffic (§3.2).
   - **Snake-order sweeps:** alternating subgraph order between sweeps would let the last
