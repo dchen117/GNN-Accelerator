@@ -34,7 +34,7 @@ time).
 ### 1. `eval_residual_accuracy.png` — why residuals are worth building
 Test score of the QAT models at their minimum-bits points: ROC-AUC on Minesweeper, Tolokers and
 Questions (binary and class-imbalanced; Platonov et al. report ROC-AUC for them, 50% = chance),
-accuracy on Roman-Empire (18 classes). The group labels say which. Going from 2 to 4 layers without a
+accuracy on Roman-Empire (18 classes), as the footnote says. Going from 2 to 4 layers without a
 residual loses accuracy on every pair (Roman-Empire collapses, 47 → 34); with the residual the
 4-layer model is the most accurate on 7 of 8 pairs (up to +6 points). The exception is Questions
 GraphSage, where 2 layers is best.
@@ -64,7 +64,7 @@ Geomeans of MEGA's speedup, DRAM reduction and energy saving over SGCN. MEGA win
 (16 combination MACs), but only 7.3× / 4.1× against an SGCN with 64 / 256 combination MACs:
 the deep-model speedup is mostly SGCN's narrow combination engine. DRAM and energy savings
 (7.5×, 8.4–10.5×) hold regardless. Datasets: the paper group is Cora, CiteSeer, PubMed and NELL;
-every other group is Minesweeper, Tolokers, Questions and Roman-Empire with the same models.
+every other group is Minesweeper, Tolokers, Questions and Roman-Empire. The three 4L + res groups run the same four trained models (one per dataset); only SGCN's combination width changes.
 Fairness: at about equal area (MEGA 1.9 mm², SGCN 2.0 mm²) the 16-MAC SGCN is the iso-area
 comparison; the 64 / 256-MAC SGCNs get more silicon than MEGA (2.3 / 3.5 mm², area charged), so
 their speedups are conservative for MEGA.
