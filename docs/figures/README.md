@@ -21,7 +21,8 @@ per-degree quantization step, so there is only one rounding. Cost: +0.040 mm² (
 One sweep on Minesweeper, three subgraphs, measured per-subgraph cycle counts. The Encoder needs
 4–8 cycles per node, combination 25–70, so each subgraph's Encoder finishes long before its
 combination does. Subgraph k+1's residual fetch (orange, ≈ 128 cycles) only has to land between
-the end of k's Encoder and the end of k's combination (≈ 5,200 cycles). Bar lengths are per-subgraph medians from megasim for this sweep. Aggregation
+the end of k's Encoder (slot free) and the start of k+1's own Encoder, which here is also when
+k's combination ends (≈ 5,200 cycles). Bar lengths are per-subgraph medians from megasim for this sweep. Aggregation
 (≈ 1,200 cycles) is the AUs' outer-product rate, 2 edges per cycle at 128 features (Q-25), over the
 subgraph's ≈ 2,300 edges. Aggregation of k+1 can start once k's has finished, but k+2 must wait
 for k's Encoder to drain its Aggregation Buffer half (ping-pong), so the AUs are idle most of the
