@@ -46,7 +46,7 @@ GraphSage, where 2 layers is best.
 
 ### 2. `eval_residual_overhead.png` — what the residual path costs, and the alternatives
 Energy over the same model with a free skip path. The proposed design costs +1.8–13.5% energy
-(all DRAM traffic for the round trip) and time ~ 0 (within the simulator's resolution). A dedicated 64 or 256 KB
+(all DRAM traffic for the round trip) and time ≈ 0 (within the simulator's resolution). A dedicated 64 or 256 KB
 residual buffer costs more energy on almost every pair (its access and leakage energy exceed the
 DRAM it saves) and 13–28% more area; letting the host CPU do the skip add costs 8–13× the
 proposed design's overhead even as a lower bound. The host bar counts only the extra DRAM traffic
