@@ -25,7 +25,11 @@ the end of k's Encoder and the end of k's combination (≈ 5,200 cycles). Bar le
 (≈ 1,200 cycles) is the AUs' outer-product rate, 2 edges per cycle at 128 features (Q-25), over the
 subgraph's ≈ 2,300 edges. Aggregation of k+1 can start once k's has finished, but k+2 must wait
 for k's Encoder to drain its Aggregation Buffer half (ping-pong), so the AUs are idle most of the
-time: combination is the bottleneck. The whole idle 32 KB half
+time: combination is the bottleneck. The Encoder and combination run fused node by node (each
+node is combined as soon as it is encoded), which is why their bars start together. The AU bars
+are labelled with the Aggregation Buffer half they fill (ping-pong A / B): subgraph 2 may
+aggregate before subgraph 1's Encoder runs because subgraph 1's partial sums sit untouched in the
+other half. The whole idle 32 KB half
 is therefore used as a single slot: no double buffering, no stall (single vs double slot ≤ 0.08%
 time).
 
