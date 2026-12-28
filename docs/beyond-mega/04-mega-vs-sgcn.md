@@ -44,7 +44,7 @@ parent), same DRAM / SRAM / energy models, 392 KB on chip.
 
 | # | Found | Effect | Fix |
 |---|---|---|---|
-| F1 | **sgcnsim lost the hidden features** of plain and pre-residual models (an edit on 2026-11-25, commit 9dd41bd, moved `hidden.append` into the post-residual branch of `load_workload`). | sgcnsim could not run any of these models since then. Earlier results (`runs/hw/sgcn.json`, 2026-11-23) were not affected. | `sgcnsim.workload.fp32_forward` + a regression test (plain / pre / post). |
+| F1 | **sgcnsim lost the hidden features** of plain and pre-residual models (an edit on 2026-11-25, commit d6536e5, moved `hidden.append` into the post-residual branch of `load_workload`). | sgcnsim could not run any of these models since then. Earlier results (`runs/hw/sgcn.json`, 2026-11-23) were not affected. | `sgcnsim.workload.fp32_forward` + a regression test (plain / pre / post). |
 | F2 | **DRAM units mixed**: megasim's `dram_MB` is MiB (2²⁰ B), sgcnsim's is MB (10⁶ B), and `sgcnsim.compare` / `megasim.report` divided them directly. | Every MEGA ÷ SGCN DRAM reduction was **4.9% too high**, including the 2026-11-23 table (geomean 8.70× → 8.29×). Time and energy were not affected (energy is computed from bytes). | Ratios are computed from bytes; correction note in `docs/sgcn/00-design.md`. |
 | F3 | **Ramulator replay had 8 channels hard-coded.** | No bandwidth sweep possible. | The driver takes the channel count (2ᵏ × 32 GB/s HBM1 channels); 8 channels is bit-identical to before (re-checked on Cora, both designs). |
 

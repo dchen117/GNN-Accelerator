@@ -730,6 +730,6 @@ MEGA ÷ SGCN geomeans (speedup / DRAM / energy): paper set 2L 5.5× / 8.3× / 8.
 5.1× / 12.7× / 13.0×; 4L residual 19.7× / 7.5× / 10.5× with Tab.V's 16-MAC SGCN, 4.1× / 7.5× /
 8.4× with a 256-MAC SGCN; 8L residual 29.1× / 4.6× / 8.5×. SGCN's skip path is free; MEGA's
 costs +2.5–26% DRAM at 4 layers, time ≈ 0 down to 128 GB/s. Fixes on the way: sgcnsim hidden
-features (since 9dd41bd), MiB vs MB in DRAM ratios (−4.9% on every past DRAM reduction),
+features (since d6536e5), MiB vs MB in DRAM ratios (−4.9% on every past DRAM reduction),
 Ramulator channel count, damped fixed point for oscillating MEGA runs (Questions at 64 GB/s).
 
